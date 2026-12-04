@@ -62,3 +62,23 @@ same code has measured anywhere in a ~2x band (the original
 table above was recorded under different load). Only the
 same-session A/B comparison is meaningful for the optimization
 delta; treat absolute figures as order-of-magnitude.
+
+## Update 2026-12-05 (performance tuning, 3 loops)
+
+Three optimization loops, each verified by a same-session A/B
+(old code restored with `git stash`) and by the full gate set.
+The machine was under variable external load during the
+session, so only the A/B ratios are meaningful, not the
+absolute numbers.
+
+| Loop | Change | Same-session A/B |
+|---|---|---|
+| oscillator `render` | specialized loop: phase increment hoisted, output allocated once | 206/177 µs -> 59/58 µs (about 3x) |
+| biquad `process_block` | coefficients and state held in locals, output allocated once | 73/74 µs -> 27/30 µs (about 2.5x) |
+| FFT 1024 | transform runs on parallel re/im arrays; `ifft` and `magnitude_spectrum` allocate once | 211/323 µs -> 138/128 µs (about 1.9x) |
+
+All three keep the arithmetic identical (same operations in
+the same order), so outputs are unchanged; the existing
+exact-value tests pass unmodified. A test for `render` with a
+non-positive count was added to keep coverage at 100%.
+
