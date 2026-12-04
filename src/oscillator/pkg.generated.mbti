@@ -1,0 +1,49 @@
+// Generated using `moon info`, DON'T EDIT IT
+package "maya0513/audio/src/oscillator"
+
+import {
+  "moonbitlang/core/debug",
+}
+
+// Values
+pub fn waveform_value(Waveform, Double) -> Double
+
+pub fn white_noise(UInt32, Int32) -> Array[Double]
+
+// Errors
+pub(all) suberror OscillatorError {
+  InvalidFrequency(Double)
+  InvalidSampleRate(Int32)
+}
+
+// Types and methods
+pub struct NoiseGenerator {
+  mut state : UInt32
+}
+pub fn NoiseGenerator::new(UInt32) -> Self
+pub fn NoiseGenerator::next_sample(Self) -> Double
+
+pub struct Oscillator {
+  waveform : Waveform
+  frequency : Double
+  sample_rate : Int32
+  mut phase : Double
+}
+pub fn Oscillator::new(Waveform, Double, Int32) -> Self raise OscillatorError
+pub fn Oscillator::next_sample(Self) -> Double
+pub fn Oscillator::phase(Self) -> Double
+pub fn Oscillator::phase_increment(Self) -> Double
+pub fn Oscillator::render(Self, Int32) -> Array[Double]
+pub fn Oscillator::reset(Self) -> Unit
+
+#derive(Eq, @debug.Debug)
+pub(all) enum Waveform {
+  Sine
+  Square
+  Sawtooth
+  Triangle
+}
+
+// Type aliases
+
+// Traits

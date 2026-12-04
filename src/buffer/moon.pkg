@@ -1,0 +1,7 @@
+import {
+  "maya0513/audio/src/sample",
+}
+
+import {
+  "moonbitlang/core/debug",
+} for "test"

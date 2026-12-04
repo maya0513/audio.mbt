@@ -1,0 +1,51 @@
+// Generated using `moon info`, DON'T EDIT IT
+package "maya0513/audio/src/envelope"
+
+import {
+  "moonbitlang/core/debug",
+}
+
+// Values
+
+// Errors
+pub(all) suberror EnvelopeError {
+  NegativeSamples(name~ : String, value~ : Int32)
+  InvalidSustain(Double)
+}
+
+// Types and methods
+pub(all) struct Adsr {
+  attack_samples : Int32
+  decay_samples : Int32
+  sustain_level : Double
+  release_samples : Int32
+}
+pub fn Adsr::new(Int32, Int32, Double, Int32) -> Self raise EnvelopeError
+
+#derive(Eq, @debug.Debug)
+pub(all) enum AdsrStage {
+  Idle
+  Attack
+  Decay
+  Sustain
+  Release
+}
+
+pub struct Envelope {
+  params : Adsr
+  mut stage : AdsrStage
+  mut level : Double
+  mut elapsed : Int32
+  mut release_from : Double
+}
+pub fn Envelope::is_idle(Self) -> Bool
+pub fn Envelope::level(Self) -> Double
+pub fn Envelope::new(Adsr) -> Self
+pub fn Envelope::next_value(Self) -> Double
+pub fn Envelope::release(Self) -> Unit
+pub fn Envelope::stage(Self) -> AdsrStage
+pub fn Envelope::trigger(Self) -> Unit
+
+// Type aliases
+
+// Traits
