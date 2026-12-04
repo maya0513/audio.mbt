@@ -47,3 +47,7 @@ info-check: info
 
 # Everything CI runs
 ci: fmt-check check test coverage prove info-check
+
+# Everything that must pass before a release or publication:
+# the full gate set, run locally (same as CI)
+release-check: ci
