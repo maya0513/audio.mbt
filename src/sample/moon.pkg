@@ -1,0 +1,10 @@
+import {
+  "moonbitlang/core/math",
+}
+
+import {
+  "moonbitlang/core/debug",
+  "moonbitlang/core/quickcheck",
+} for "test"
+
+proof_enabled = true

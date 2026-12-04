@@ -1,0 +1,4 @@
+///|
+predicate normalized_index(result : Int32, capacity : Int32) {
+  (0 <= result) && (result < capacity)
+}

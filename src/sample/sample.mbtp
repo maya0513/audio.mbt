@@ -1,0 +1,4 @@
+///|
+predicate clamped_int16(result : Int32) {
+  (result >= -32768) && (result <= 32767)
+}

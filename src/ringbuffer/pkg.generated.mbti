@@ -1,0 +1,31 @@
+// Generated using `moon info`, DON'T EDIT IT
+package "maya0513/audio/src/ringbuffer"
+
+// Values
+pub fn normalize_index(Int32, Int32) -> Int32
+
+// Errors
+pub(all) suberror RingBufferError {
+  InvalidCapacity(Int32)
+}
+
+// Types and methods
+pub struct RingBuffer {
+  data : Array[Double]
+  mut head : Int32
+  mut len : Int32
+}
+pub fn RingBuffer::capacity(Self) -> Int32
+pub fn RingBuffer::clear(Self) -> Unit
+pub fn RingBuffer::is_empty(Self) -> Bool
+pub fn RingBuffer::is_full(Self) -> Bool
+pub fn RingBuffer::length(Self) -> Int32
+pub fn RingBuffer::new(Int32) -> Self raise RingBufferError
+pub fn RingBuffer::peek(Self) -> Double?
+pub fn RingBuffer::pop(Self) -> Double?
+pub fn RingBuffer::push(Self, Double) -> Bool
+pub fn RingBuffer::to_array(Self) -> Array[Double]
+
+// Type aliases
+
+// Traits
