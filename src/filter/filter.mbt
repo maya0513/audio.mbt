@@ -130,9 +130,32 @@ pub fn Biquad::process_block(
   self : Biquad,
   input : Array[Double],
 ) -> Array[Double] {
-  let out : Array[Double] = []
-  for x in input {
-    out.push(self.process(x))
+  // Specialized loop (same arithmetic in the same order as
+  // repeated `process`): coefficients and state are held in
+  // locals and the output is allocated once instead of grown.
+  let c = self.coeffs
+  let b0 = c.b0
+  let b1 = c.b1
+  let b2 = c.b2
+  let a1 = c.a1
+  let a2 = c.a2
+  let mut x1 = self.x1
+  let mut x2 = self.x2
+  let mut y1 = self.y1
+  let mut y2 = self.y2
+  let out : Array[Double] = Array::make(input.length(), 0.0)
+  for i in 0..<input.length() {
+    let x = input[i]
+    let y = b0 * x + b1 * x1 + b2 * x2 - a1 * y1 - a2 * y2
+    x2 = x1
+    x1 = x
+    y2 = y1
+    y1 = y
+    out[i] = y
   }
+  self.x1 = x1
+  self.x2 = x2
+  self.y1 = y1
+  self.y2 = y2
   out
 }
