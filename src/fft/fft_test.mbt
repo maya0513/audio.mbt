@@ -150,3 +150,25 @@ test "bench fft 1024" (b : @bench.T) {
     b.keep(out)
   })
 }
+
+///|
+test "fft of a shifted impulse has the exact phase rotation" {
+  // DFT of [0, 1, 0, 0] is [1, -i, -1, i] for the forward
+  // (negative-angle) convention.
+  let input = [
+    @fft.Complex::zero(),
+    @fft.Complex::new(1.0, 0.0),
+    @fft.Complex::zero(),
+    @fft.Complex::zero(),
+  ]
+  let out = try @fft.fft(input) catch {
+    _ => fail("unexpected")
+  } noraise {
+    v => v
+  }
+  assert_true(out[0].re.is_close(1.0, absolute_tolerance=0.000000001))
+  assert_true(out[1].re.is_close(0.0, absolute_tolerance=0.000000001))
+  assert_true(out[1].im.is_close(-1.0, absolute_tolerance=0.000000001))
+  assert_true(out[2].re.is_close(-1.0, absolute_tolerance=0.000000001))
+  assert_true(out[3].im.is_close(1.0, absolute_tolerance=0.000000001))
+}

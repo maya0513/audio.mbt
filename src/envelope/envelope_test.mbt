@@ -96,3 +96,39 @@ test "envelope retrigger" {
   assert_true(env.stage() is @envelope.AdsrStage::Attack)
   assert_true(env.next_value() == 0.25)
 }
+
+///|
+test "sustain level boundaries 0 and 1 are accepted" {
+  let hi = try @envelope.Adsr::new(0, 0, 1.0, 0) catch {
+    _ => fail("unexpected")
+  } noraise {
+    v => v
+  }
+  assert_true(hi.sustain_level == 1.0)
+  let lo = try @envelope.Adsr::new(0, 0, 0.0, 0) catch {
+    _ => fail("unexpected")
+  } noraise {
+    v => v
+  }
+  assert_true(lo.sustain_level == 0.0)
+}
+
+///|
+test "release ramp descends linearly from the release level" {
+  let p = try @envelope.Adsr::new(0, 0, 0.8, 4) catch {
+    _ => fail("unexpected")
+  } noraise {
+    v => v
+  }
+  let env = @envelope.Envelope::new(p)
+  env.trigger()
+  assert_true(env.next_value().is_close(1.0))
+  assert_true(env.next_value().is_close(0.8))
+  env.release()
+  let expected = [0.6, 0.4, 0.2, 0.0]
+  for want in expected {
+    let got = env.next_value()
+    assert_true(got.is_close(want, absolute_tolerance=0.000000000001))
+  }
+  assert_true(env.is_idle())
+}

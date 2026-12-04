@@ -108,3 +108,29 @@ test "bench oscillator sine render 4096" (b : @bench.T) {
 test "bench white noise render 4096" (b : @bench.T) {
   b.bench(fn() { b.keep(@oscillator.white_noise(1234U, 4096)) })
 }
+
+///|
+test "square wave at exactly half phase is low" {
+  assert_true(
+    @oscillator.waveform_value(@oscillator.Waveform::Square, 0.5) == -1.0,
+  )
+  assert_true(
+    @oscillator.waveform_value(@oscillator.Waveform::Square, 0.499999) == 1.0,
+  )
+}
+
+///|
+test "noise generator exact sequence for seed 42" {
+  // First LCG state for seed 42 is 1083814273 (hand-computed from
+  // state = state * 1664525 + 1013904223 in UInt32 arithmetic).
+  let gen = @oscillator.NoiseGenerator::new(42U)
+  assert_true(gen.next_sample() == 1083814273.0 / 4294967296.0 * 2.0 - 1.0)
+}
+
+///|
+test "noise generator seed zero uses the remapped constant" {
+  // Seed 0 is remapped to 0x9E3779B9; its first LCG state is
+  // 1120982980 (hand-computed as above).
+  let gen = @oscillator.NoiseGenerator::new(0U)
+  assert_true(gen.next_sample() == 1120982980.0 / 4294967296.0 * 2.0 - 1.0)
+}

@@ -203,3 +203,16 @@ test "mix" {
     _ => fail("expected SampleRateMismatch")
   }
 }
+
+///|
+test "silence with zero frames is a valid empty buffer" {
+  let b = try @buffer.AudioBuffer::silence(2, 0, 44100) catch {
+    _ => fail("unexpected")
+  } noraise {
+    v => v
+  }
+  @debug.assert_eq(b.frames(), 0)
+  @debug.assert_eq(b.samples.length(), 0)
+  assert_true(b.peak() == 0.0)
+  assert_true(b.rms() == 0.0)
+}
