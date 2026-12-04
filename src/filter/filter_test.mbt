@@ -28,7 +28,9 @@ test "design validation" {
 
 ///|
 test "lowpass passes dc and blocks nyquist-ish" {
-  let coeffs = try @filter.lowpass_coeffs(1000.0, 48000, 0.7071067811865476) catch {
+  let coeffs = try
+    @filter.lowpass_coeffs(1000.0, 48000, 0.7071067811865476)
+  catch {
     _ => fail("unexpected")
   } noraise {
     v => v
@@ -48,7 +50,9 @@ test "lowpass passes dc and blocks nyquist-ish" {
 
 ///|
 test "highpass blocks dc" {
-  let coeffs = try @filter.highpass_coeffs(1000.0, 48000, 0.7071067811865476) catch {
+  let coeffs = try
+    @filter.highpass_coeffs(1000.0, 48000, 0.7071067811865476)
+  catch {
     _ => fail("unexpected")
   } noraise {
     v => v
@@ -60,7 +64,9 @@ test "highpass blocks dc" {
 
 ///|
 test "reset restores initial response" {
-  let coeffs = try @filter.lowpass_coeffs(500.0, 48000, 0.7071067811865476) catch {
+  let coeffs = try
+    @filter.lowpass_coeffs(500.0, 48000, 0.7071067811865476)
+  catch {
     _ => fail("unexpected")
   } noraise {
     v => v
@@ -75,7 +81,9 @@ test "reset restores initial response" {
 
 ///|
 test "bench biquad process_block 4096" (b : @bench.T) {
-  let coeffs = try @filter.lowpass_coeffs(1000.0, 48000, 0.7071067811865476) catch {
+  let coeffs = try
+    @filter.lowpass_coeffs(1000.0, 48000, 0.7071067811865476)
+  catch {
     _ => fail("unexpected")
   } noraise {
     v => v

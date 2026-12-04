@@ -37,7 +37,7 @@ pub fn AudioBuffer::new(
   if samples.length() % channels != 0 {
     raise BufferError::LengthNotMultiple(length=samples.length(), channels~)
   }
-  { samples, channels, sample_rate }
+  { samples, channels, sample_rate, }
 }
 
 ///|
@@ -109,12 +109,15 @@ pub fn from_planar(
 
 ///|
 /// Return a new buffer with every sample multiplied by `gain`.
-pub fn AudioBuffer::apply_gain(self : AudioBuffer, gain : Double) -> AudioBuffer {
+pub fn AudioBuffer::apply_gain(
+  self : AudioBuffer,
+  gain : Double,
+) -> AudioBuffer {
   let out : Array[Double] = []
   for v in self.samples {
     out.push(v * gain)
   }
-  { samples: out, channels: self.channels, sample_rate: self.sample_rate }
+  { samples: out, channels: self.channels, sample_rate: self.sample_rate, }
 }
 
 ///|
@@ -124,7 +127,7 @@ pub fn AudioBuffer::clipped(self : AudioBuffer) -> AudioBuffer {
   for v in self.samples {
     out.push(@sample.clamp_unit(v))
   }
-  { samples: out, channels: self.channels, sample_rate: self.sample_rate }
+  { samples: out, channels: self.channels, sample_rate: self.sample_rate, }
 }
 
 ///|
@@ -155,7 +158,7 @@ pub fn AudioBuffer::mix(
   for i in 0..<self.samples.length() {
     out.push(self.samples[i] + other.samples[i])
   }
-  { samples: out, channels: self.channels, sample_rate: self.sample_rate }
+  { samples: out, channels: self.channels, sample_rate: self.sample_rate, }
 }
 
 ///|

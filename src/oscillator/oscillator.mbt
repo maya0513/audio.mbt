@@ -24,12 +24,7 @@ pub fn waveform_value(waveform : Waveform, phase : Double) -> Double {
     Sine => @math.sin(2.0 * @math.PI * p)
     Square => if p < 0.5 { 1.0 } else { -1.0 }
     Sawtooth => 2.0 * p - 1.0
-    Triangle =>
-      if p < 0.5 {
-        4.0 * p - 1.0
-      } else {
-        3.0 - 4.0 * p
-      }
+    Triangle => if p < 0.5 { 4.0 * p - 1.0 } else { 3.0 - 4.0 * p }
   }
 }
 
@@ -57,7 +52,7 @@ pub fn Oscillator::new(
   if sample_rate <= 0 {
     raise OscillatorError::InvalidSampleRate(sample_rate)
   }
-  { waveform, frequency, sample_rate, phase: 0.0 }
+  { waveform, frequency, sample_rate, phase: 0.0, }
 }
 
 ///|
@@ -110,7 +105,7 @@ pub struct NoiseGenerator {
 /// fixed non-zero constant, because 0 is a fixed point of the LCG
 /// multiplier step before the increment is added.
 pub fn NoiseGenerator::new(seed : UInt32) -> NoiseGenerator {
-  { state: if seed == 0U { 0x9E3779B9U } else { seed } }
+  { state: if seed == 0U { 0x9E3779B9U } else { seed }, }
 }
 
 ///|

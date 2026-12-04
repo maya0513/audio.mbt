@@ -40,7 +40,7 @@ pub fn RingBuffer::new(capacity : Int32) -> RingBuffer raise RingBufferError {
   if capacity <= 0 {
     raise RingBufferError::InvalidCapacity(capacity)
   }
-  { data: Array::make(capacity, 0.0), head: 0, len: 0 }
+  { data: Array::make(capacity, 0.0), head: 0, len: 0, }
 }
 
 ///|

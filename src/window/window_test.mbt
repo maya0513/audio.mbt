@@ -69,7 +69,9 @@ test "window errors" {
 
 ///|
 test "apply_window" {
-  let out = try @window.apply_window([1.0, 1.0, 1.0], @window.WindowKind::Hann) catch {
+  let out = try
+    @window.apply_window([1.0, 1.0, 1.0], @window.WindowKind::Hann)
+  catch {
     _ => fail("unexpected")
   } noraise {
     v => v

@@ -1,25 +1,49 @@
 ///|
 test "waveform_value" {
-  assert_true(@oscillator.waveform_value(@oscillator.Waveform::Sine, 0.0) == 0.0)
+  assert_true(
+    @oscillator.waveform_value(@oscillator.Waveform::Sine, 0.0) == 0.0,
+  )
   assert_true(
     @oscillator.waveform_value(@oscillator.Waveform::Sine, 0.25).is_close(1.0),
   )
-  assert_true(@oscillator.waveform_value(@oscillator.Waveform::Square, 0.25) == 1.0)
-  assert_true(@oscillator.waveform_value(@oscillator.Waveform::Square, 0.75) == -1.0)
-  assert_true(@oscillator.waveform_value(@oscillator.Waveform::Sawtooth, 0.0) == -1.0)
-  assert_true(@oscillator.waveform_value(@oscillator.Waveform::Sawtooth, 0.5) == 0.0)
-  assert_true(@oscillator.waveform_value(@oscillator.Waveform::Triangle, 0.0) == -1.0)
-  assert_true(@oscillator.waveform_value(@oscillator.Waveform::Triangle, 0.25) == 0.0)
-  assert_true(@oscillator.waveform_value(@oscillator.Waveform::Triangle, 0.5) == 1.0)
-  assert_true(@oscillator.waveform_value(@oscillator.Waveform::Triangle, 0.75) == 0.0)
+  assert_true(
+    @oscillator.waveform_value(@oscillator.Waveform::Square, 0.25) == 1.0,
+  )
+  assert_true(
+    @oscillator.waveform_value(@oscillator.Waveform::Square, 0.75) == -1.0,
+  )
+  assert_true(
+    @oscillator.waveform_value(@oscillator.Waveform::Sawtooth, 0.0) == -1.0,
+  )
+  assert_true(
+    @oscillator.waveform_value(@oscillator.Waveform::Sawtooth, 0.5) == 0.0,
+  )
+  assert_true(
+    @oscillator.waveform_value(@oscillator.Waveform::Triangle, 0.0) == -1.0,
+  )
+  assert_true(
+    @oscillator.waveform_value(@oscillator.Waveform::Triangle, 0.25) == 0.0,
+  )
+  assert_true(
+    @oscillator.waveform_value(@oscillator.Waveform::Triangle, 0.5) == 1.0,
+  )
+  assert_true(
+    @oscillator.waveform_value(@oscillator.Waveform::Triangle, 0.75) == 0.0,
+  )
   // Phases wrap.
-  assert_true(@oscillator.waveform_value(@oscillator.Waveform::Sawtooth, 1.5) == 0.0)
-  assert_true(@oscillator.waveform_value(@oscillator.Waveform::Square, -0.25) == -1.0)
+  assert_true(
+    @oscillator.waveform_value(@oscillator.Waveform::Sawtooth, 1.5) == 0.0,
+  )
+  assert_true(
+    @oscillator.waveform_value(@oscillator.Waveform::Square, -0.25) == -1.0,
+  )
 }
 
 ///|
 test "oscillator construction validation" {
-  try @oscillator.Oscillator::new(@oscillator.Waveform::Sine, -1.0, 48000) catch {
+  try
+    @oscillator.Oscillator::new(@oscillator.Waveform::Sine, -1.0, 48000)
+  catch {
     @oscillator.OscillatorError::InvalidFrequency(f) => assert_true(f == -1.0)
     _ => fail("wrong error")
   } noraise {
@@ -35,11 +59,9 @@ test "oscillator construction validation" {
 
 ///|
 test "oscillator renders a cycle" {
-  let osc = try @oscillator.Oscillator::new(
-    @oscillator.Waveform::Sawtooth,
-    12000.0,
-    48000,
-  ) catch {
+  let osc = try
+    @oscillator.Oscillator::new(@oscillator.Waveform::Sawtooth, 12000.0, 48000)
+  catch {
     _ => fail("unexpected")
   } noraise {
     v => v
@@ -72,11 +94,9 @@ test "noise is deterministic and bounded" {
 
 ///|
 test "bench oscillator sine render 4096" (b : @bench.T) {
-  let osc = try @oscillator.Oscillator::new(
-    @oscillator.Waveform::Sine,
-    440.0,
-    48000,
-  ) catch {
+  let osc = try
+    @oscillator.Oscillator::new(@oscillator.Waveform::Sine, 440.0, 48000)
+  catch {
     _ => fail("unexpected")
   } noraise {
     v => v

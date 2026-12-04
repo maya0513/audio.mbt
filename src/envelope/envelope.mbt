@@ -47,7 +47,7 @@ pub fn Adsr::new(
   if sustain_level < 0.0 || sustain_level > 1.0 {
     raise EnvelopeError::InvalidSustain(sustain_level)
   }
-  { attack_samples, decay_samples, sustain_level, release_samples }
+  { attack_samples, decay_samples, sustain_level, release_samples, }
 }
 
 ///|
@@ -64,7 +64,7 @@ pub struct Envelope {
 ///|
 /// Create an idle envelope from parameters.
 pub fn Envelope::new(params : Adsr) -> Envelope {
-  { params, stage: AdsrStage::Idle, level: 0.0, elapsed: 0, release_from: 0.0 }
+  { params, stage: AdsrStage::Idle, level: 0.0, elapsed: 0, release_from: 0.0, }
 }
 
 ///|
@@ -122,8 +122,8 @@ pub fn Envelope::next_value(self : Envelope) -> Double {
         self.enter(AdsrStage::Decay)
       } else {
         self.elapsed = self.elapsed + 1
-        self.level =
-          self.elapsed.to_double() / self.params.attack_samples.to_double()
+        self.level = self.elapsed.to_double() /
+          self.params.attack_samples.to_double()
         if self.elapsed >= self.params.attack_samples {
           self.level = 1.0
           self.enter(AdsrStage::Decay)
@@ -153,8 +153,8 @@ pub fn Envelope::next_value(self : Envelope) -> Double {
         self.enter(AdsrStage::Idle)
       } else {
         self.elapsed = self.elapsed + 1
-        let t =
-          self.elapsed.to_double() / self.params.release_samples.to_double()
+        let t = self.elapsed.to_double() /
+          self.params.release_samples.to_double()
         self.level = self.release_from * (1.0 - t)
         if self.elapsed >= self.params.release_samples {
           self.level = 0.0

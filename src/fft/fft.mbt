@@ -15,25 +15,25 @@ pub(all) struct Complex {
 ///|
 /// Construct a complex number.
 pub fn Complex::new(re : Double, im : Double) -> Complex {
-  { re, im }
+  { re, im, }
 }
 
 ///|
 /// The zero complex number.
 pub fn Complex::zero() -> Complex {
-  { re: 0.0, im: 0.0 }
+  { re: 0.0, im: 0.0, }
 }
 
 ///|
 /// Complex addition.
 pub fn Complex::add(self : Complex, other : Complex) -> Complex {
-  { re: self.re + other.re, im: self.im + other.im }
+  { re: self.re + other.re, im: self.im + other.im, }
 }
 
 ///|
 /// Complex subtraction.
 pub fn Complex::sub(self : Complex, other : Complex) -> Complex {
-  { re: self.re - other.re, im: self.im - other.im }
+  { re: self.re - other.re, im: self.im - other.im, }
 }
 
 ///|
@@ -48,7 +48,7 @@ pub fn Complex::mul(self : Complex, other : Complex) -> Complex {
 ///|
 /// Complex conjugate.
 pub fn Complex::conj(self : Complex) -> Complex {
-  { re: self.re, im: -self.im }
+  { re: self.re, im: -self.im, }
 }
 
 ///|
@@ -74,6 +74,7 @@ fn bit_reverse(index : Int32, bits : Int32) -> Int32 {
   result
 }
 
+///|
 fn log2_int(n : Int32) -> Int32 {
   let mut result = 0
   let mut value = n
@@ -105,10 +106,7 @@ pub fn fft(input : Array[Complex]) -> Array[Complex] raise FftError {
       if start % size == 0 {
         for k in 0..<half {
           let angle = -2.0 * @math.PI * k.to_double() / size.to_double()
-          let twiddle = {
-            re: @math.cos(angle),
-            im: @math.sin(angle),
-          }
+          let twiddle = { re: @math.cos(angle), im: @math.sin(angle), }
           let even = out[start + k]
           let odd = out[start + k + half].mul(twiddle)
           out[start + k] = even.add(odd)
@@ -133,7 +131,7 @@ pub fn ifft(input : Array[Complex]) -> Array[Complex] raise FftError {
   let n = input.length().to_double()
   let out : Array[Complex] = []
   for v in transformed {
-    out.push({ re: v.conj().re / n, im: v.conj().im / n })
+    out.push({ re: v.conj().re / n, im: v.conj().im / n, })
   }
   out
 }
@@ -141,14 +139,16 @@ pub fn ifft(input : Array[Complex]) -> Array[Complex] raise FftError {
 ///|
 /// One-sided magnitude spectrum of a real signal whose length is a
 /// power of two: bins 0..=n/2, bin k at frequency k * fs / n.
-pub fn magnitude_spectrum(samples : Array[Double]) -> Array[Double] raise FftError {
+pub fn magnitude_spectrum(
+  samples : Array[Double],
+) -> Array[Double] raise FftError {
   let complex : Array[Complex] = []
   for v in samples {
-    complex.push({ re: v, im: 0.0 })
+    complex.push({ re: v, im: 0.0, })
   }
   let transformed = fft(complex)
   let out : Array[Double] = []
-  for k in 0..=(samples.length() / 2) {
+  for k in 0..<=(samples.length() / 2) {
     out.push(transformed[k].magnitude())
   }
   out

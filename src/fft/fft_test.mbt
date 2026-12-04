@@ -22,12 +22,14 @@ test "is_power_of_two" {
 
 ///|
 test "fft of impulse and constant" {
-  let impulse = try @fft.fft([
-    @fft.Complex::new(1.0, 0.0),
-    @fft.Complex::zero(),
-    @fft.Complex::zero(),
-    @fft.Complex::zero(),
-  ]) catch {
+  let impulse = try
+    @fft.fft([
+      @fft.Complex::new(1.0, 0.0),
+      @fft.Complex::zero(),
+      @fft.Complex::zero(),
+      @fft.Complex::zero(),
+    ])
+  catch {
     _ => fail("unexpected")
   } noraise {
     v => v
@@ -35,14 +37,18 @@ test "fft of impulse and constant" {
   for bin in impulse {
     assert_true(bin.re.is_close(1.0) && bin.im.is_close(0.0))
   }
-  let constant = try @fft.fft(Array::make(4, @fft.Complex::new(1.0, 0.0))) catch {
+  let constant = try
+    @fft.fft(Array::make(4, @fft.Complex::new(1.0, 0.0)))
+  catch {
     _ => fail("unexpected")
   } noraise {
     v => v
   }
   assert_true(constant[0].re.is_close(4.0))
   for k in 1..<4 {
-    assert_true(constant[k].magnitude().is_close(0.0, absolute_tolerance=0.000000001))
+    assert_true(
+      constant[k].magnitude().is_close(0.0, absolute_tolerance=0.000000001),
+    )
   }
   let single = try @fft.fft([@fft.Complex::new(2.0, 1.0)]) catch {
     _ => fail("unexpected")
@@ -88,18 +94,26 @@ test "ifft roundtrip" {
     @fft.Complex::new(1.0, 0.0),
     @fft.Complex::new(0.75, -0.75),
   ]
-  let roundtrip = try @fft.ifft(try @fft.fft(input) catch {
-    _ => fail("unexpected")
-  } noraise {
-    v => v
-  }) catch {
+  let roundtrip = try
+    @fft.ifft(
+      try @fft.fft(input) catch {
+        _ => fail("unexpected")
+      } noraise {
+        v => v
+      },
+    )
+  catch {
     _ => fail("unexpected")
   } noraise {
     v => v
   }
   for i in 0..<input.length() {
-    assert_true(roundtrip[i].re.is_close(input[i].re, absolute_tolerance=0.000000001))
-    assert_true(roundtrip[i].im.is_close(input[i].im, absolute_tolerance=0.000000001))
+    assert_true(
+      roundtrip[i].re.is_close(input[i].re, absolute_tolerance=0.000000001),
+    )
+    assert_true(
+      roundtrip[i].im.is_close(input[i].im, absolute_tolerance=0.000000001),
+    )
   }
 }
 
@@ -123,7 +137,10 @@ test "magnitude spectrum finds the tone bin" {
 
 ///|
 test "bench fft 1024" (b : @bench.T) {
-  let input : Array[@fft.Complex] = Array::make(1024, @fft.Complex::new(0.5, -0.25))
+  let input : Array[@fft.Complex] = Array::make(
+    1024,
+    @fft.Complex::new(0.5, -0.25),
+  )
   b.bench(fn() {
     let out = try @fft.fft(input) catch {
       _ => []

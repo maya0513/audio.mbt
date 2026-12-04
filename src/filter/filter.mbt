@@ -90,7 +90,7 @@ pub struct Biquad {
 ///|
 /// Create a filter from coefficients, with zeroed state.
 pub fn Biquad::new(coeffs : BiquadCoeffs) -> Biquad {
-  { coeffs, x1: 0.0, x2: 0.0, y1: 0.0, y2: 0.0 }
+  { coeffs, x1: 0.0, x2: 0.0, y1: 0.0, y2: 0.0, }
 }
 
 ///|
@@ -112,7 +112,10 @@ pub fn Biquad::reset(self : Biquad) -> Unit {
 /// Process one sample.
 pub fn Biquad::process(self : Biquad, x : Double) -> Double {
   let c = self.coeffs
-  let y = c.b0 * x + c.b1 * self.x1 + c.b2 * self.x2 - c.a1 * self.y1 -
+  let y = c.b0 * x +
+    c.b1 * self.x1 +
+    c.b2 * self.x2 -
+    c.a1 * self.y1 -
     c.a2 * self.y2
   self.x2 = self.x1
   self.x1 = x
@@ -123,7 +126,10 @@ pub fn Biquad::process(self : Biquad, x : Double) -> Double {
 
 ///|
 /// Process a block of samples, returning a new array.
-pub fn Biquad::process_block(self : Biquad, input : Array[Double]) -> Array[Double] {
+pub fn Biquad::process_block(
+  self : Biquad,
+  input : Array[Double],
+) -> Array[Double] {
   let out : Array[Double] = []
   for x in input {
     out.push(self.process(x))
