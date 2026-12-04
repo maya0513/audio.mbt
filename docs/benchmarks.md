@@ -20,9 +20,14 @@ Notes:
   that allocates a twiddle per butterfly; the ~0.75 ms figure is
   a correctness-first baseline, not an optimized result.
 - Native builds on this machine need a C compiler and `ar` in
-  the same directory (moon resolves `ar` next to `cc`). The
-  verification runs used the mise conda-gcc `gcc` with
-  `/usr/bin/ar` linked alongside it in a scratch directory.
+  the same directory (moon resolves `ar` next to `cc`). The runs
+  above were made while the only C compiler on the machine was
+  the mise conda-gcc, whose bin/ has no plain `ar`, so they used
+  that `gcc` with `/usr/bin/ar` linked alongside it in a scratch
+  directory. Since 2026-12-05 the machine has a system toolchain
+  (build-essential: `/usr/bin/cc`, gcc 15.2, with `/usr/bin/ar`
+  alongside it), the conda-gcc was removed from mise, and native
+  builds and tests pass with no workaround.
 
 ## Update 2026-12-05 (stage 4: FFT optimization)
 
