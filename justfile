@@ -34,8 +34,8 @@ bench:
 # packages. Goes through `mise x` so that Why3 invokes the real
 # Z3 binary from the mise install instead of the shim.
 prove:
-    mise x -- moon prove src/sample
-    mise x -- moon prove src/ringbuffer
+    mise x -- moon prove sample
+    mise x -- moon prove ringbuffer
 
 # Regenerate package interface files
 info:

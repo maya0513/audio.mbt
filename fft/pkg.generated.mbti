@@ -1,5 +1,5 @@
 // Generated using `moon info`, DON'T EDIT IT
-package "maya0513/audio/src/fft"
+package "maya0513/audio/fft"
 
 import {
   "moonbitlang/core/debug",

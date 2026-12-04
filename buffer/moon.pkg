@@ -1,5 +1,5 @@
 import {
-  "maya0513/audio/src/sample",
+  "maya0513/audio/sample",
 }
 
 import {

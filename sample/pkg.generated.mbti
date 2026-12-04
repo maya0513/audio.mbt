@@ -1,5 +1,5 @@
 // Generated using `moon info`, DON'T EDIT IT
-package "maya0513/audio/src/sample"
+package "maya0513/audio/sample"
 
 // Values
 pub fn clamp_int16(Int32) -> Int32

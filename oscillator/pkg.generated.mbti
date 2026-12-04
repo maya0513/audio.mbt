@@ -1,5 +1,5 @@
 // Generated using `moon info`, DON'T EDIT IT
-package "maya0513/audio/src/oscillator"
+package "maya0513/audio/oscillator"
 
 import {
   "moonbitlang/core/debug",

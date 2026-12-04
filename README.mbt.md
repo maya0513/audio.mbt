@@ -59,15 +59,15 @@ Out of scope, by design:
 
 | Package | Contents |
 |---|---|
-| `maya0513/audio/src/sample` | Unit-sample conversions (Double <-> Int16/Int32/Float) with saturation, dB <-> linear gain. `clamp_int16` is proven. |
-| `maya0513/audio/src/buffer` | Interleaved `AudioBuffer`: planar conversion, gain, mix, clip, peak / RMS. |
-| `maya0513/audio/src/oscillator` | Phase-accumulator oscillator (sine / square / sawtooth / triangle) and a deterministic LCG white-noise generator. |
-| `maya0513/audio/src/envelope` | ADSR envelope as a sample-stepped state machine. |
-| `maya0513/audio/src/filter` | RBJ Audio EQ Cookbook biquads (low-pass / high-pass), Direct Form I processing. |
-| `maya0513/audio/src/ringbuffer` | Fixed-capacity ring buffer. `normalize_index` is proven. |
-| `maya0513/audio/src/window` | Rectangular / Hann / Hamming windows. |
-| `maya0513/audio/src/fft` | Radix-2 FFT / IFFT over a `Complex` type, magnitude spectrum. Floating-point DSP is covered by tolerance tests, not proofs. |
-| `maya0513/audio/src/wav` | In-memory WAV codec on `Bytes`: 16-bit PCM encode / decode (chunk skipping, header validation, roundtrip-tested). Float WAV and other bit depths are rejected explicitly. No file IO. |
+| `maya0513/audio/sample` | Unit-sample conversions (Double <-> Int16/Int32/Float) with saturation, dB <-> linear gain. `clamp_int16` is proven. |
+| `maya0513/audio/buffer` | Interleaved `AudioBuffer`: planar conversion, gain, mix, clip, peak / RMS. |
+| `maya0513/audio/oscillator` | Phase-accumulator oscillator (sine / square / sawtooth / triangle) and a deterministic LCG white-noise generator. |
+| `maya0513/audio/envelope` | ADSR envelope as a sample-stepped state machine. |
+| `maya0513/audio/filter` | RBJ Audio EQ Cookbook biquads (low-pass / high-pass), Direct Form I processing. |
+| `maya0513/audio/ringbuffer` | Fixed-capacity ring buffer. `normalize_index` is proven. |
+| `maya0513/audio/window` | Rectangular / Hann / Hamming windows. |
+| `maya0513/audio/fft` | Radix-2 FFT / IFFT over a `Complex` type, magnitude spectrum. Floating-point DSP is covered by tolerance tests, not proofs. |
+| `maya0513/audio/wav` | In-memory WAV codec on `Bytes`: 16-bit PCM encode / decode (chunk skipping, header validation, roundtrip-tested). Float WAV and other bit depths are rejected explicitly. No file IO. |
 
 ## Example
 

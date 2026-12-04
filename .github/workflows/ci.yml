@@ -40,8 +40,8 @@ jobs:
 
       - name: Prove
         run: |
-          mise x -- moon prove src/sample
-          mise x -- moon prove src/ringbuffer
+          mise x -- moon prove sample
+          mise x -- moon prove ringbuffer
 
       - name: Interface files up to date
         run: |

@@ -1,5 +1,5 @@
 // Generated using `moon info`, DON'T EDIT IT
-package "maya0513/audio/src/ringbuffer"
+package "maya0513/audio/ringbuffer"
 
 // Values
 pub fn normalize_index(Int32, Int32) -> Int32

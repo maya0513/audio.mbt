@@ -1,8 +1,8 @@
 // Generated using `moon info`, DON'T EDIT IT
-package "maya0513/audio/src/wav"
+package "maya0513/audio/wav"
 
 import {
-  "maya0513/audio/src/buffer",
+  "maya0513/audio/buffer",
 }
 
 // Values

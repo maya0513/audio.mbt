@@ -1,5 +1,5 @@
 // Generated using `moon info`, DON'T EDIT IT
-package "maya0513/audio/src/buffer"
+package "maya0513/audio/buffer"
 
 // Values
 pub fn from_planar(Array[Array[Double]], Int32) -> AudioBuffer raise BufferError

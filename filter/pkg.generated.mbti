@@ -1,5 +1,5 @@
 // Generated using `moon info`, DON'T EDIT IT
-package "maya0513/audio/src/filter"
+package "maya0513/audio/filter"
 
 import {
   "moonbitlang/core/debug",
