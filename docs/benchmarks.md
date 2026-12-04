@@ -82,3 +82,40 @@ the same order), so outputs are unchanged; the existing
 exact-value tests pass unmodified. A test for `render` with a
 non-positive count was added to keep coverage at 100%.
 
+## Update 2026-12-05 (benchmark widening + tuning)
+
+Benchmarks were added for the remaining per-sample and
+per-block paths. First measurements this session (the machine
+was under heavy external load, so treat the absolute values as
+indicative only; tuning decisions used interleaved same-session
+A/B runs):
+
+| Benchmark | Mean |
+|---|---|
+| buffer `apply_gain`, 4096 samples | 14.40 µs |
+| buffer `mix`, 4096 samples | 10.42 µs |
+| buffer `from_planar`, 2x2048 | 18.75 µs |
+| sample `double_to_int16` block, 4096 | 43.79 µs |
+| envelope attack+decay, 4096 steps | 14.89 µs |
+| ring buffer push/pop, 4096 pairs | 104.79 µs |
+| WAV encode, 4096 frames stereo | 76.12 µs |
+| WAV decode, 4096 frames stereo | 45.90 µs |
+
+Tuning kept (same-session A/B):
+
+- WAV encode now writes the output by position into a
+  once-allocated array, and decode preallocates its samples:
+  encode 64/87 µs -> 48/71 µs, decode 45/53 µs -> 32/44 µs
+  across two A/B rounds.
+
+Tuning attempted and reverted (no demonstrated gain under the
+session's load, so the simpler code stays):
+
+- Buffer operations (`apply_gain`, `clipped`, `mix`, `channel`,
+  `from_planar`) rewritten to preallocate: A/B differences were
+  inside the noise, with `mix` leaning negative.
+- Ring buffer push/pop avoiding `normalize_index` via a
+  conditional subtraction: 95 µs vs 96 µs, no measurable change.
+- Envelope stage denominators cached as `Double` fields: about
+  4%, not worth the extra state.
+
