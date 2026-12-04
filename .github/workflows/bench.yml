@@ -1,0 +1,19 @@
+name: Bench
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  bench:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install pinned tools with mise
+        uses: jdx/mise-action@v2
+
+      - name: Benchmarks (native)
+        run: moon bench --target native

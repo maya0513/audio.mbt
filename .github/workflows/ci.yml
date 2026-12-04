@@ -1,0 +1,49 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  ci:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      # Toolchain (MoonBit RC + Z3) is pinned in mise.toml and
+      # installed by mise, the same setup as local development.
+      - name: Install pinned tools with mise
+        uses: jdx/mise-action@v2
+
+      - name: Format check
+        run: moon fmt --check
+
+      - name: Check all targets
+        run: moon check --deny-warn --target all
+
+      - name: Test all targets
+        run: |
+          moon test --target native
+          moon test --target wasm
+          moon test --target wasm-gc
+          moon test --target js
+
+      - name: Coverage (must report no uncovered lines)
+        run: |
+          moon coverage clean
+          moon test
+          moon coverage analyze
+
+      - name: Prove
+        run: |
+          mise x -- moon prove src/sample
+          mise x -- moon prove src/ringbuffer
+
+      - name: Interface files up to date
+        run: |
+          moon info
+          git diff --exit-code -- ':(glob)**/pkg.generated.mbti'
