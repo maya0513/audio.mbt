@@ -2,6 +2,7 @@
 /// Errors raised by buffer construction and combination.
 pub(all) suberror BufferError {
   InvalidChannels(Int32)
+  InvalidFrames(Int32)
   InvalidSampleRate(Int32)
   LengthNotMultiple(length~ : Int32, channels~ : Int32)
   ChannelMismatch(expected~ : Int32, actual~ : Int32)
@@ -48,7 +49,7 @@ pub fn AudioBuffer::silence(
   sample_rate : Int32,
 ) -> AudioBuffer raise BufferError {
   if frames < 0 {
-    raise BufferError::LengthNotMultiple(length=frames, channels~)
+    raise BufferError::InvalidFrames(frames)
   }
   AudioBuffer::new(Array::make(frames * channels, 0.0), channels, sample_rate)
 }

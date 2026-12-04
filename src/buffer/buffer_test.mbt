@@ -53,11 +53,10 @@ test "silence" {
   assert_true(b.peak() == 0.0)
   assert_true(b.rms() == 0.0)
   try @buffer.AudioBuffer::silence(2, -1, 44100) catch {
-    @buffer.BufferError::LengthNotMultiple(length~, ..) =>
-      @debug.assert_eq(length, -1)
+    @buffer.BufferError::InvalidFrames(frames) => @debug.assert_eq(frames, -1)
     _ => fail("unexpected error kind")
   } noraise {
-    _ => fail("expected LengthNotMultiple")
+    _ => fail("expected InvalidFrames")
   }
   try @buffer.AudioBuffer::silence(0, 3, 44100) catch {
     @buffer.BufferError::InvalidChannels(c) => @debug.assert_eq(c, 0)

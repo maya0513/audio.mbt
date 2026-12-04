@@ -7,6 +7,7 @@ pub fn from_planar(Array[Array[Double]], Int32) -> AudioBuffer raise BufferError
 // Errors
 pub(all) suberror BufferError {
   InvalidChannels(Int32)
+  InvalidFrames(Int32)
   InvalidSampleRate(Int32)
   LengthNotMultiple(length~ : Int32, channels~ : Int32)
   ChannelMismatch(expected~ : Int32, actual~ : Int32)
