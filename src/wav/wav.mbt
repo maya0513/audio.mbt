@@ -47,21 +47,17 @@ fn tag_is(data : Bytes, offset : Int32, tag : String) -> Bool {
 }
 
 ///|
-fn push_u16le(out : Array[Byte], value : Int32) -> Unit {
-  out.push(value.to_byte())
-  out.push((value >> 8).to_byte())
+fn write_u16le_at(out : Array[Byte], pos : Int32, value : Int32) -> Unit {
+  out[pos] = value.to_byte()
+  out[pos + 1] = (value >> 8).to_byte()
 }
 
 ///|
-fn push_u32le(out : Array[Byte], value : Int32) -> Unit {
-  push_u16le(out, value & 0xFFFF)
-  push_u16le(out, (value >> 16) & 0xFFFF)
-}
-
-///|
-fn push_tag(out : Array[Byte], tag : String) -> Unit {
+fn write_tag_at(out : Array[Byte], pos : Int32, tag : String) -> Unit {
+  let mut i = 0
   for ch in tag {
-    out.push(ch.to_int().to_byte())
+    out[pos + i] = ch.to_int().to_byte()
+    i = i + 1
   }
 }
 
@@ -70,22 +66,32 @@ fn push_tag(out : Array[Byte], tag : String) -> Unit {
 /// returned as in-memory bytes. No file IO is involved.
 pub fn encode(buffer : @buffer.AudioBuffer) -> Bytes {
   let data_size = buffer.samples.length() * 2
-  let out : Array[Byte] = []
-  push_tag(out, "RIFF")
-  push_u32le(out, 36 + data_size)
-  push_tag(out, "WAVE")
-  push_tag(out, "fmt ")
-  push_u32le(out, 16)
-  push_u16le(out, 1) // PCM
-  push_u16le(out, buffer.channels)
-  push_u32le(out, buffer.sample_rate)
-  push_u32le(out, buffer.sample_rate * buffer.channels * 2) // byte rate
-  push_u16le(out, buffer.channels * 2) // block align
-  push_u16le(out, 16) // bits per sample
-  push_tag(out, "data")
-  push_u32le(out, data_size)
-  for v in buffer.samples {
-    push_u16le(out, @sample.double_to_int16(v) & 0xFFFF)
+  // The output size is known exactly (44-byte header + data), so
+  // it is allocated once and written by position instead of
+  // being grown byte by byte.
+  let out : Array[Byte] = Array::make(44 + data_size, 0)
+  write_tag_at(out, 0, "RIFF")
+  write_u16le_at(out, 4, 36 + data_size)
+  write_u16le_at(out, 6, (36 + data_size) >> 16)
+  write_tag_at(out, 8, "WAVE")
+  write_tag_at(out, 12, "fmt ")
+  write_u16le_at(out, 16, 16)
+  write_u16le_at(out, 18, 0)
+  write_u16le_at(out, 20, 1) // PCM
+  write_u16le_at(out, 22, buffer.channels)
+  write_u16le_at(out, 24, buffer.sample_rate)
+  write_u16le_at(out, 26, buffer.sample_rate >> 16)
+  let byte_rate = buffer.sample_rate * buffer.channels * 2
+  write_u16le_at(out, 28, byte_rate)
+  write_u16le_at(out, 30, byte_rate >> 16)
+  write_u16le_at(out, 32, buffer.channels * 2) // block align
+  write_u16le_at(out, 34, 16) // bits per sample
+  write_tag_at(out, 36, "data")
+  write_u16le_at(out, 40, data_size)
+  write_u16le_at(out, 42, data_size >> 16)
+  for i in 0..<buffer.samples.length() {
+    let v = @sample.double_to_int16(buffer.samples[i]) & 0xFFFF
+    write_u16le_at(out, 44 + i * 2, v)
   }
   Bytes::from_array(out[:])
 }
@@ -158,9 +164,9 @@ pub fn decode(data : Bytes) -> @buffer.AudioBuffer raise {
     raise WavError::InvalidDataSize(data_size)
   }
   let count = data_size / 2
-  let samples : Array[Double] = []
+  let samples : Array[Double] = Array::make(count, 0.0)
   for i in 0..<count {
-    samples.push(@sample.int16_to_double(read_i16le(data, data_offset + i * 2)))
+    samples[i] = @sample.int16_to_double(read_i16le(data, data_offset + i * 2))
   }
   @buffer.AudioBuffer::new(samples, channels, sample_rate)
 }
