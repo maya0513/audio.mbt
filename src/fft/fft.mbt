@@ -102,17 +102,23 @@ pub fn fft(input : Array[Complex]) -> Array[Complex] raise FftError {
   let mut size = 2
   while size <= n {
     let half = size / 2
-    for start in 0..<n {
-      if start % size == 0 {
-        for k in 0..<half {
-          let angle = -2.0 * @math.PI * k.to_double() / size.to_double()
-          let twiddle = { re: @math.cos(angle), im: @math.sin(angle), }
-          let even = out[start + k]
-          let odd = out[start + k + half].mul(twiddle)
-          out[start + k] = even.add(odd)
-          out[start + k + half] = even.sub(odd)
-        }
+    // Twiddles depend only on the stage size, not on the block:
+    // compute them once per stage instead of once per butterfly
+    // (this removes most of the trig calls in the transform).
+    let twiddles : Array[Complex] = Array::make(half, Complex::zero())
+    for k in 0..<half {
+      let angle = -2.0 * @math.PI * k.to_double() / size.to_double()
+      twiddles[k] = { re: @math.cos(angle), im: @math.sin(angle), }
+    }
+    let mut start = 0
+    while start < n {
+      for k in 0..<half {
+        let even = out[start + k]
+        let odd = out[start + k + half].mul(twiddles[k])
+        out[start + k] = even.add(odd)
+        out[start + k + half] = even.sub(odd)
       }
+      start = start + size
     }
     size = size * 2
   }

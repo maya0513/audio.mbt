@@ -23,3 +23,37 @@ Notes:
   the same directory (moon resolves `ar` next to `cc`). The
   verification runs used the mise conda-gcc `gcc` with
   `/usr/bin/ar` linked alongside it in a scratch directory.
+
+## Update 2026-12-05 (stage 4: FFT optimization)
+
+The FFT now precomputes each stage's twiddle factors once per
+stage instead of evaluating cos/sin once per butterfly, and
+iterates blocks by stepping instead of a modulo test.
+
+A/B comparison in one session (optimized code vs the previous
+implementation restored via `git stash`, same machine, back to
+back, `moon bench --target native`):
+
+| FFT, 1024 points | Mean |
+|---|---|
+| before (per-butterfly twiddles) | 783.21 µs ± 3.28 µs |
+| after (per-stage twiddle table) | 413.95–420.27 µs (three runs) |
+
+That is roughly 1.9x faster. All FFT correctness tests
+(including the exact phase-rotation test added in the mutation
+round) pass unchanged.
+
+Full set, re-measured in the same session as the "after" runs:
+
+| Benchmark | Mean |
+|---|---|
+| oscillator sine render, 4096 samples | 122.36 µs ± 13.23 µs |
+| white noise render, 4096 samples | 14.93 µs ± 0.90 µs |
+| biquad low-pass `process_block`, 4096 samples | 77.29 µs ± 0.33 µs |
+| FFT, 1024 points | 413.95 µs ± 2.96 µs |
+
+Caution on absolute numbers: across sessions on this machine the
+same code has measured anywhere in a ~2x band (the original
+table above was recorded under different load). Only the
+same-session A/B comparison is meaningful for the optimization
+delta; treat absolute figures as order-of-magnitude.
