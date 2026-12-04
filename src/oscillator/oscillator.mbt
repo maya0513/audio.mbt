@@ -85,10 +85,21 @@ pub fn Oscillator::next_sample(self : Oscillator) -> Double {
 ///|
 /// Render `count` samples into a new array.
 pub fn Oscillator::render(self : Oscillator, count : Int32) -> Array[Double] {
-  let out : Array[Double] = []
-  for _ in 0..<count {
-    out.push(self.next_sample())
+  if count <= 0 {
+    return []
   }
+  // Specialized loop (same sample sequence as repeated
+  // `next_sample`): the phase increment is hoisted out of the
+  // loop and the output is allocated once instead of grown.
+  let out : Array[Double] = Array::make(count, 0.0)
+  let increment = self.phase_increment()
+  let mut phase = self.phase
+  for i in 0..<count {
+    out[i] = waveform_value(self.waveform, phase)
+    let advanced = phase + increment
+    phase = advanced - advanced.floor()
+  }
+  self.phase = phase
   out
 }
 
