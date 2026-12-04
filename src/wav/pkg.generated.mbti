@@ -1,0 +1,31 @@
+// Generated using `moon info`, DON'T EDIT IT
+package "maya0513/audio/src/wav"
+
+import {
+  "maya0513/audio/src/buffer",
+}
+
+// Values
+pub fn decode(Bytes) -> @buffer.AudioBuffer raise
+
+pub fn encode(@buffer.AudioBuffer) -> Bytes
+
+// Errors
+pub(all) suberror WavError {
+  TooShort(length~ : Int32)
+  NotRiff
+  NotWave
+  MissingFmt
+  MissingData
+  TruncatedChunk(name~ : String)
+  UnsupportedFormat(Int32)
+  UnsupportedBits(Int32)
+  InvalidChannels(Int32)
+  InvalidDataSize(Int32)
+}
+
+// Types and methods
+
+// Type aliases
+
+// Traits

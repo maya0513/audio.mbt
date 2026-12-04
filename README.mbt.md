@@ -23,6 +23,7 @@ it is not on GitHub or mooncakes.io.
 | `maya0513/audio/src/ringbuffer` | Fixed-capacity ring buffer. `normalize_index` is proven. |
 | `maya0513/audio/src/window` | Rectangular / Hann / Hamming windows. |
 | `maya0513/audio/src/fft` | Radix-2 FFT / IFFT over a `Complex` type, magnitude spectrum. Floating-point DSP is covered by tolerance tests, not proofs. |
+| `maya0513/audio/src/wav` | In-memory WAV codec on `Bytes`: 16-bit PCM encode / decode (chunk skipping, header validation, roundtrip-tested). Float WAV and other bit depths are rejected explicitly. No file IO. |
 
 ## Example
 
