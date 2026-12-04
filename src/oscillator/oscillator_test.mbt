@@ -75,6 +75,20 @@ test "oscillator renders a cycle" {
 }
 
 ///|
+test "render with a non-positive count is empty and keeps the phase" {
+  let osc = try
+    @oscillator.Oscillator::new(@oscillator.Waveform::Sine, 440.0, 48000)
+  catch {
+    _ => fail("unexpected")
+  } noraise {
+    v => v
+  }
+  @debug.assert_eq(osc.render(0), [])
+  @debug.assert_eq(osc.render(-3), [])
+  assert_true(osc.phase() == 0.0)
+}
+
+///|
 test "noise is deterministic and bounded" {
   let a = @oscillator.white_noise(42U, 100)
   let b = @oscillator.white_noise(42U, 100)
