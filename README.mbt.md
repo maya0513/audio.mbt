@@ -11,6 +11,50 @@ and the API surface of the pure-MoonBit `moonbit-dsp` package.
 **Status: not published.** This repository is local-only for now;
 it is not on GitHub or mooncakes.io.
 
+## Scope and non-goals
+
+In scope: unit-sample conversion, in-memory buffers, signal
+generation (oscillators, noise), envelopes, biquad filters, ring
+buffers, window functions, FFT, and an in-memory WAV (PCM16)
+codec. Everything is a pure function over in-memory data.
+
+Out of scope, by design:
+
+- Audio devices, realtime streaming and file IO. This library
+  never touches the outside world; hosts move bytes and samples
+  across the boundary.
+- DAW-level concerns: tracks, clips, sequencing, mixing desks,
+  effect chains and plug-in hosting belong to libraries built
+  on top of this one, not in it.
+- Sample-rate conversion, FIR filter design and spectral
+  processing beyond the FFT itself are added only when the DAW
+  built on this library actually needs them.
+- Music theory. Pitch, scales and chords live in
+  `maya0513/music`; this library only receives frequencies as
+  `Double` hertz values and never imports it.
+
+## Scope and non-goals
+
+In scope: unit-sample conversion, in-memory buffers, signal
+generation (oscillators, noise), envelopes, biquad filters, ring
+buffers, window functions, FFT, and an in-memory WAV (PCM16)
+codec. Everything is a pure function over in-memory data.
+
+Out of scope, by design:
+
+- Audio devices, realtime streaming and file IO. This library
+  never touches the outside world; hosts move bytes and samples
+  across the boundary.
+- DAW-level concerns: tracks, clips, sequencing, mixing desks,
+  effect chains and plug-in hosting belong to libraries built
+  on top of this one, not in it.
+- Sample-rate conversion, FIR filter design and spectral
+  processing beyond the FFT itself are added only when the DAW
+  built on this library actually needs them.
+- Music theory. Pitch, scales and chords live in
+  `maya0513/music`; this library only receives frequencies as
+  `Double` hertz values and never imports it.
+
 ## Packages
 
 | Package | Contents |
