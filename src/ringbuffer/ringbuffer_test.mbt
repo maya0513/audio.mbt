@@ -65,3 +65,25 @@ test "clear" {
   assert_true(rb.push(5.0))
   @debug.assert_eq(rb.to_array(), [5.0])
 }
+
+///|
+test "bench ringbuffer push/pop 4096" (b : @bench.T) {
+  let rb = try @ringbuffer.RingBuffer::new(4096) catch {
+    _ => fail("unexpected")
+  } noraise {
+    v => v
+  }
+  b.bench(fn() {
+    let mut acc = 0.0
+    for i in 0..<4096 {
+      ignore(rb.push(i.to_double()))
+    }
+    for _ in 0..<4096 {
+      match rb.pop() {
+        Some(v) => acc = acc + v
+        None => ()
+      }
+    }
+    b.keep(acc)
+  })
+}

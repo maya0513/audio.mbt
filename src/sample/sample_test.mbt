@@ -112,3 +112,15 @@ test "gain_to_db rejects non-positive gain" {
     _ => fail("expected NonPositiveGain")
   }
 }
+
+///|
+test "bench sample double_to_int16 block 4096" (b : @bench.T) {
+  let input : Array[Double] = Array::make(4096, 0.5)
+  let out : Array[Int32] = Array::make(4096, 0)
+  b.bench(fn() {
+    for i in 0..<4096 {
+      out[i] = @sample.double_to_int16(input[i])
+    }
+    b.keep(out)
+  })
+}

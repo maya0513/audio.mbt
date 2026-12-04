@@ -4,6 +4,7 @@ import {
 }
 
 import {
+  "moonbitlang/core/bench",
   "maya0513/audio/src/buffer",
   "maya0513/audio/src/sample",
   "moonbitlang/core/debug",

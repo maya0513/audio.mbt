@@ -215,3 +215,39 @@ test "silence with zero frames is a valid empty buffer" {
   assert_true(b.peak() == 0.0)
   assert_true(b.rms() == 0.0)
 }
+
+///|
+test "bench buffer apply_gain 4096" (b : @bench.T) {
+  let a = buf(Array::make(4096, 0.25))
+  b.bench(fn() { b.keep(a.apply_gain(0.5)) })
+}
+
+///|
+test "bench buffer mix 4096" (b : @bench.T) {
+  let a = buf(Array::make(4096, 0.25))
+  let c = buf(Array::make(4096, 0.125))
+  b.bench(fn() {
+    b.keep(
+      try a.mix(c) catch {
+        _ => a
+      } noraise {
+        v => v
+      },
+    )
+  })
+}
+
+///|
+test "bench buffer from_planar 2x2048" (b : @bench.T) {
+  let a = buf(Array::make(4096, 0.25))
+  let planar = [Array::make(2048, 0.25), Array::make(2048, -0.25)]
+  b.bench(fn() {
+    b.keep(
+      try @buffer.from_planar(planar, 48000) catch {
+        _ => a
+      } noraise {
+        v => v
+      },
+    )
+  })
+}

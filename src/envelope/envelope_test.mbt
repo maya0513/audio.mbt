@@ -132,3 +132,21 @@ test "release ramp descends linearly from the release level" {
   }
   assert_true(env.is_idle())
 }
+
+///|
+test "bench envelope attack+decay 4096 steps" (b : @bench.T) {
+  let params = try @envelope.Adsr::new(2048, 2048, 0.5, 2048) catch {
+    _ => fail("unexpected")
+  } noraise {
+    v => v
+  }
+  let env = @envelope.Envelope::new(params)
+  b.bench(fn() {
+    env.trigger()
+    let mut acc = 0.0
+    for _ in 0..<4096 {
+      acc = acc + env.next_value()
+    }
+    b.keep(acc)
+  })
+}

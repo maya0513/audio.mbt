@@ -242,3 +242,32 @@ test "wav decode truncated chunk names" {
     _ => fail("expected TruncatedChunk for unknown")
   }
 }
+
+///|
+test "bench wav encode 4096 frames stereo" (b : @bench.T) {
+  let buffer = try @buffer.AudioBuffer::silence(4096, 2, 48000) catch {
+    _ => fail("unexpected")
+  } noraise {
+    v => v
+  }
+  b.bench(fn() { b.keep(@wav.encode(buffer)) })
+}
+
+///|
+test "bench wav decode 4096 frames stereo" (b : @bench.T) {
+  let buffer = try @buffer.AudioBuffer::silence(4096, 2, 48000) catch {
+    _ => fail("unexpected")
+  } noraise {
+    v => v
+  }
+  let bytes = @wav.encode(buffer)
+  b.bench(fn() {
+    b.keep(
+      try @wav.decode(bytes) catch {
+        _ => buffer
+      } noraise {
+        v => v
+      },
+    )
+  })
+}
