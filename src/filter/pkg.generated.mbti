@@ -1,0 +1,45 @@
+// Generated using `moon info`, DON'T EDIT IT
+package "maya0513/audio/src/filter"
+
+import {
+  "moonbitlang/core/debug",
+}
+
+// Values
+pub fn highpass_coeffs(Double, Int32, Double) -> BiquadCoeffs raise FilterError
+
+pub fn lowpass_coeffs(Double, Int32, Double) -> BiquadCoeffs raise FilterError
+
+// Errors
+pub(all) suberror FilterError {
+  InvalidFrequency(Double)
+  InvalidSampleRate(Int32)
+  InvalidQ(Double)
+}
+
+// Types and methods
+pub struct Biquad {
+  coeffs : BiquadCoeffs
+  mut x1 : Double
+  mut x2 : Double
+  mut y1 : Double
+  mut y2 : Double
+}
+pub fn Biquad::coeffs(Self) -> BiquadCoeffs
+pub fn Biquad::new(BiquadCoeffs) -> Self
+pub fn Biquad::process(Self, Double) -> Double
+pub fn Biquad::process_block(Self, Array[Double]) -> Array[Double]
+pub fn Biquad::reset(Self) -> Unit
+
+#derive(Eq, @debug.Debug)
+pub(all) struct BiquadCoeffs {
+  b0 : Double
+  b1 : Double
+  b2 : Double
+  a1 : Double
+  a2 : Double
+}
+
+// Type aliases
+
+// Traits

@@ -1,0 +1,31 @@
+// Generated using `moon info`, DON'T EDIT IT
+package "maya0513/audio/src/window"
+
+import {
+  "moonbitlang/core/debug",
+}
+
+// Values
+pub fn apply_window(Array[Double], WindowKind) -> Array[Double] raise WindowError
+
+pub fn make_window(WindowKind, Int32) -> Array[Double] raise WindowError
+
+pub fn window_value(WindowKind, Int32, Int32) -> Double raise WindowError
+
+// Errors
+pub(all) suberror WindowError {
+  InvalidLength(Int32)
+  IndexOutOfRange(index~ : Int32, length~ : Int32)
+}
+
+// Types and methods
+#derive(Eq, @debug.Debug)
+pub(all) enum WindowKind {
+  Rectangular
+  Hann
+  Hamming
+}
+
+// Type aliases
+
+// Traits

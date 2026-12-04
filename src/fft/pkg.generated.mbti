@@ -1,0 +1,38 @@
+// Generated using `moon info`, DON'T EDIT IT
+package "maya0513/audio/src/fft"
+
+import {
+  "moonbitlang/core/debug",
+}
+
+// Values
+pub fn fft(Array[Complex]) -> Array[Complex] raise FftError
+
+pub fn ifft(Array[Complex]) -> Array[Complex] raise FftError
+
+pub fn is_power_of_two(Int32) -> Bool
+
+pub fn magnitude_spectrum(Array[Double]) -> Array[Double] raise FftError
+
+// Errors
+pub(all) suberror FftError {
+  InvalidLength(Int32)
+}
+
+// Types and methods
+#derive(Eq, @debug.Debug)
+pub(all) struct Complex {
+  re : Double
+  im : Double
+}
+pub fn Complex::add(Self, Self) -> Self
+pub fn Complex::conj(Self) -> Self
+pub fn Complex::magnitude(Self) -> Double
+pub fn Complex::mul(Self, Self) -> Self
+pub fn Complex::new(Double, Double) -> Self
+pub fn Complex::sub(Self, Self) -> Self
+pub fn Complex::zero() -> Self
+
+// Type aliases
+
+// Traits
