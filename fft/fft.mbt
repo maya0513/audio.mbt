@@ -86,32 +86,16 @@ fn log2_int(n : Int32) -> Int32 {
 }
 
 ///|
-/// Forward FFT (radix-2, iterative Cooley-Tukey). The input length
-/// must be a power of two; raises `FftError::InvalidLength`
-/// otherwise. The input array is not modified.
-pub fn fft(input : Array[Complex]) -> Array[Complex] raise FftError {
-  let n = input.length()
-  if !is_power_of_two(n) {
-    raise FftError::InvalidLength(n)
-  }
-  let bits = log2_int(n)
-  // The transform runs on parallel real/imaginary arrays instead
-  // of `Complex` values: the arithmetic is identical (same
-  // operations in the same order), but no intermediate complex
-  // values are constructed in the butterfly.
-  let res : Array[Double] = Array::make(n, 0.0)
-  let ims : Array[Double] = Array::make(n, 0.0)
-  for i in 0..<n {
-    let j = bit_reverse(i, bits)
-    res[j] = input[i].re
-    ims[j] = input[i].im
-  }
+/// The butterfly stages, run in place on parallel real /
+/// imaginary arrays that already hold the input in bit-reversed
+/// order. Twiddles depend only on the stage size, not on the
+/// block: they are computed once per stage instead of once per
+/// butterfly (this removes most of the trig calls in the
+/// transform).
+fn transform(res : Array[Double], ims : Array[Double], n : Int32) -> Unit {
   let mut size = 2
   while size <= n {
     let half = size / 2
-    // Twiddles depend only on the stage size, not on the block:
-    // compute them once per stage instead of once per butterfly
-    // (this removes most of the trig calls in the transform).
     let tw_re : Array[Double] = Array::make(half, 0.0)
     let tw_im : Array[Double] = Array::make(half, 0.0)
     for k in 0..<half {
@@ -141,6 +125,30 @@ pub fn fft(input : Array[Complex]) -> Array[Complex] raise FftError {
     }
     size = size * 2
   }
+}
+
+///|
+/// Forward FFT (radix-2, iterative Cooley-Tukey). The input length
+/// must be a power of two; raises `FftError::InvalidLength`
+/// otherwise. The input array is not modified.
+pub fn fft(input : Array[Complex]) -> Array[Complex] raise FftError {
+  let n = input.length()
+  if !is_power_of_two(n) {
+    raise FftError::InvalidLength(n)
+  }
+  let bits = log2_int(n)
+  // The transform runs on parallel real/imaginary arrays instead
+  // of `Complex` values: the arithmetic is identical (same
+  // operations in the same order), but no intermediate complex
+  // values are constructed in the butterfly.
+  let res : Array[Double] = Array::make(n, 0.0)
+  let ims : Array[Double] = Array::make(n, 0.0)
+  for i in 0..<n {
+    let j = bit_reverse(i, bits)
+    res[j] = input[i].re
+    ims[j] = input[i].im
+  }
+  transform(res, ims, n)
   let out : Array[Complex] = Array::make(n, Complex::zero())
   for i in 0..<n {
     out[i] = { re: res[i], im: ims[i], }
@@ -150,19 +158,29 @@ pub fn fft(input : Array[Complex]) -> Array[Complex] raise FftError {
 
 ///|
 /// Inverse FFT, via conjugation: `ifft(x) = conj(fft(conj(x))) / n`.
-/// The input length must be a power of two.
+/// The input length must be a power of two. The conjugations are
+/// fused into the unpack / repack passes of the shared transform,
+/// so no intermediate `Complex` arrays are built; the arithmetic
+/// (operations and their order) is the same as composing `fft`
+/// with conjugation.
 pub fn ifft(input : Array[Complex]) -> Array[Complex] raise FftError {
   let n = input.length()
-  let conjugated : Array[Complex] = Array::make(n, Complex::zero())
-  for i in 0..<n {
-    conjugated[i] = input[i].conj()
+  if !is_power_of_two(n) {
+    raise FftError::InvalidLength(n)
   }
-  let transformed = fft(conjugated)
+  let bits = log2_int(n)
+  let res : Array[Double] = Array::make(n, 0.0)
+  let ims : Array[Double] = Array::make(n, 0.0)
+  for i in 0..<n {
+    let j = bit_reverse(i, bits)
+    res[j] = input[i].re
+    ims[j] = -input[i].im
+  }
+  transform(res, ims, n)
   let nd = n.to_double()
   let out : Array[Complex] = Array::make(n, Complex::zero())
   for i in 0..<n {
-    let v = transformed[i].conj()
-    out[i] = { re: v.re / nd, im: v.im / nd, }
+    out[i] = { re: res[i] / nd, im: -ims[i] / nd, }
   }
   out
 }
@@ -174,14 +192,23 @@ pub fn magnitude_spectrum(
   samples : Array[Double],
 ) -> Array[Double] raise FftError {
   let n = samples.length()
-  let complex : Array[Complex] = Array::make(n, Complex::zero())
-  for i in 0..<n {
-    complex[i] = { re: samples[i], im: 0.0, }
+  if !is_power_of_two(n) {
+    raise FftError::InvalidLength(n)
   }
-  let transformed = fft(complex)
+  let bits = log2_int(n)
+  // Feed the shared transform directly from the real samples
+  // instead of materializing an `Array[Complex]` first.
+  let res : Array[Double] = Array::make(n, 0.0)
+  let ims : Array[Double] = Array::make(n, 0.0)
+  for i in 0..<n {
+    res[bit_reverse(i, bits)] = samples[i]
+  }
+  transform(res, ims, n)
   let out : Array[Double] = Array::make(n / 2 + 1, 0.0)
   for k in 0..<=(n / 2) {
-    out[k] = transformed[k].magnitude()
+    let re = res[k]
+    let im = ims[k]
+    out[k] = (re * re + im * im).sqrt()
   }
   out
 }

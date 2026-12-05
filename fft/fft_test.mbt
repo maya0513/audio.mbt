@@ -152,6 +152,35 @@ test "bench fft 1024" (b : @bench.T) {
 }
 
 ///|
+test "bench ifft 1024" (b : @bench.T) {
+  let input : Array[@fft.Complex] = Array::make(
+    1024,
+    @fft.Complex::new(0.5, -0.25),
+  )
+  b.bench(fn() {
+    let out = try @fft.ifft(input) catch {
+      _ => []
+    } noraise {
+      v => v
+    }
+    b.keep(out)
+  })
+}
+
+///|
+test "bench magnitude spectrum 1024" (b : @bench.T) {
+  let input : Array[Double] = Array::make(1024, 0.5)
+  b.bench(fn() {
+    let out = try @fft.magnitude_spectrum(input) catch {
+      _ => []
+    } noraise {
+      v => v
+    }
+    b.keep(out)
+  })
+}
+
+///|
 test "fft of a shifted impulse has the exact phase rotation" {
   // DFT of [0, 1, 0, 0] is [1, -i, -1, i] for the forward
   // (negative-angle) convention.
