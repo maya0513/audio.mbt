@@ -184,3 +184,16 @@ that lens to the remaining hot spots here.
   old). The compiler already inlines these one-line helpers;
   the original code, which reuses the named conversions,
   stays.
+
+- FFT twiddle table: adopted. `transform` now builds one
+  twiddle table for the largest stage and indexes it with a
+  per-stage stride (`k * (n / size)`), so the transform makes
+  no trig calls and allocates two arrays once instead of two
+  per stage. Table entries use the largest stage's angle
+  formula, so twiddles for smaller stages can differ from the
+  previous per-stage computation by about 1 ulp; the FFT
+  tests' tolerances (1e-9) absorb this, and all exact-value
+  tests still pass. Judged by run minima (the governor flipped
+  speed states mid-sequence several times, contaminating some
+  means): fft min 53-56 -> 44.8 us, ifft min ~55 -> 45.2 us,
+  magnitude_spectrum min ~43 -> 37.9 us at n = 1024.
