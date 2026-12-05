@@ -101,9 +101,9 @@ pub fn convolve(
     0.0,
   )
   for i in 0..<signal.length() {
-    let x = signal[i]
+    let x = signal.unsafe_get(i)
     for j in 0..<kernel.length() {
-      out[i + j] = out[i + j] + x * kernel[j]
+      out.unsafe_set(i + j, out.unsafe_get(i + j) + x * kernel.unsafe_get(j))
     }
   }
   out
@@ -125,16 +125,20 @@ pub fn convolve_fft(
   while size < total {
     size = size * 2
   }
-  let a : Array[@fft.Complex] = Array::make(size, @fft.Complex::zero())
+  // Both inputs are real: use the half-size real FFT. The
+  // result agrees with the complex-FFT version to
+  // floating-point round-off, which is this function's
+  // documented contract.
+  let a : Array[Double] = Array::make(size, 0.0)
   for i in 0..<signal.length() {
-    a[i] = { re: signal[i], im: 0.0, }
+    a[i] = signal[i]
   }
-  let b : Array[@fft.Complex] = Array::make(size, @fft.Complex::zero())
+  let b : Array[Double] = Array::make(size, 0.0)
   for i in 0..<kernel.length() {
-    b[i] = { re: kernel[i], im: 0.0, }
+    b[i] = kernel[i]
   }
-  let fa = @fft.fft(a)
-  let fb = @fft.fft(b)
+  let fa = @fft.fft_real(a)
+  let fb = @fft.fft_real(b)
   let prod : Array[@fft.Complex] = Array::make(size, @fft.Complex::zero())
   for i in 0..<size {
     prod[i] = fa[i].mul(fb[i])
