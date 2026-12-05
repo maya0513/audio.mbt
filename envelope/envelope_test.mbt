@@ -298,16 +298,20 @@ test "ar envelope runs attack then release" {
   @debug.assert_eq(env.next_value(), 0.5)
   @debug.assert_eq(env.next_value(), 0.0)
   assert_true(env.is_idle())
-  // Retrigger from current level mid-release.
+  // Retrigger from current level mid-release. The level at
+  // the retrigger is exactly 0.25 (attack reached 0.5, one
+  // release step of 2 halved it), and the new attack ramps
+  // 0.25 -> 1 over 4 samples: 0.25 + 0.75 * (k/4).
   env.trigger()
   ignore(env.next_value())
   ignore(env.next_value())
   env.release()
   ignore(env.next_value())
   let before = env.level()
+  @debug.assert_eq(before, 0.25)
   env.trigger_from_current()
-  let after = env.next_value()
-  assert_true(after > before && after < 1.0)
+  @debug.assert_eq(env.next_value(), 0.4375)
+  @debug.assert_eq(env.next_value(), 0.625)
 }
 
 ///|
@@ -375,13 +379,17 @@ test "asr envelope" {
   assert_true(env.is_idle())
   env.release()
   assert_true(env.is_idle())
-  // Retrigger from current level.
+  // Retrigger from current level. One attack step reaches
+  // 0.6 * 1/4 = 0.15; the retriggered attack ramps
+  // 0.15 -> 0.6 over 4 samples: 0.15 + 0.45 * (k/4), so the
+  // next two values are exactly 0.2625 and 0.375.
   env.trigger()
   ignore(env.next_value())
   let before = env.level()
+  assert_true(before.is_close(0.15, absolute_tolerance=1.0e-12))
   env.trigger_from_current()
-  let after = env.next_value()
-  assert_true(after > before)
+  assert_true(env.next_value().is_close(0.2625, absolute_tolerance=1.0e-12))
+  assert_true(env.next_value().is_close(0.375, absolute_tolerance=1.0e-12))
 }
 
 ///|
