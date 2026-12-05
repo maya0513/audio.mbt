@@ -154,3 +154,33 @@ below are the warmed/fast-state values unless noted.
   the same size as the earlier finding, and not worth the extra
   state. (Cold runs of the old code read ~15 us; that is the
   frequency-ramp artifact, not the code.)
+
+## Tuning round, 2026-12-05 evening (quiet machine)
+
+Reference survey first: mizchi's "Optimizing MoonBit"
+(moonbitlang.com pearls) tunes by cutting allocations and
+per-element overhead in hot paths, always measured. Applied
+that lens to the remaining hot spots here.
+
+- FFT family refactor: adopted. `fft`, `ifft` and
+  `magnitude_spectrum` now share one private `transform` over
+  parallel re/im arrays. `ifft` fuses its conjugations into the
+  unpack / repack passes instead of building two intermediate
+  `Array[Complex]` values, and `magnitude_spectrum` feeds the
+  transform directly from the real samples instead of
+  materializing an `Array[Complex]` first. The arithmetic (and
+  its order) is unchanged; new benches for `ifft` and
+  `magnitude_spectrum` at n = 1024 were added to see this.
+  Interleaved A/B (git stash), same session: fft 102.14 ->
+  53.79 us, ifft 176.64 -> 62.35 us, magnitude_spectrum
+  123.96 -> 49.41 us.
+- WAV encode/decode inlining (inline `read_i16le` /
+  `int16_to_double` in the decode loop, inline
+  `write_u16le_at` in the encode loop, hoist the samples
+  array): reverted. Across three interleaved A/B pairs the
+  inlined encode never beat the original (50.45 / 51.18 /
+  32.56 us new vs 45.73 / 31.16 / 29.80 us old) and decode was
+  a wash (23.09 / 34.56 / 19.94 new vs 34.56 / 20.38 / 18.34
+  old). The compiler already inlines these one-line helpers;
+  the original code, which reuses the named conversions,
+  stays.
