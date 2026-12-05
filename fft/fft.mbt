@@ -88,28 +88,37 @@ fn log2_int(n : Int32) -> Int32 {
 ///|
 /// The butterfly stages, run in place on parallel real /
 /// imaginary arrays that already hold the input in bit-reversed
-/// order. Twiddles depend only on the stage size, not on the
-/// block: they are computed once per stage instead of once per
-/// butterfly (this removes most of the trig calls in the
-/// transform).
+/// order. All twiddles come from one table built once for the
+/// largest stage (see `transform`), so the transform itself
+/// makes no trig calls at all.
 fn transform(res : Array[Double], ims : Array[Double], n : Int32) -> Unit {
+  // One twiddle table for the largest stage, built once; the
+  // twiddle for stage `size` and index `k` sits at
+  // `k * (n / size)` in the table, because
+  // exp(-2 pi i k / size) = exp(-2 pi i (k * n / size) / n).
+  // Entries are evaluated with the same angle formula as the
+  // largest stage used before, so results can differ from the
+  // per-stage computation by about 1 ulp (well inside the
+  // tolerances the FFT tests assert).
+  let half_n = n / 2
+  let tw_re : Array[Double] = Array::make(half_n, 0.0)
+  let tw_im : Array[Double] = Array::make(half_n, 0.0)
+  for k in 0..<half_n {
+    let angle = -2.0 * @math.PI * k.to_double() / n.to_double()
+    tw_re[k] = @math.cos(angle)
+    tw_im[k] = @math.sin(angle)
+  }
   let mut size = 2
   while size <= n {
     let half = size / 2
-    let tw_re : Array[Double] = Array::make(half, 0.0)
-    let tw_im : Array[Double] = Array::make(half, 0.0)
-    for k in 0..<half {
-      let angle = -2.0 * @math.PI * k.to_double() / size.to_double()
-      tw_re[k] = @math.cos(angle)
-      tw_im[k] = @math.sin(angle)
-    }
+    let stride = n / size
     let mut start = 0
     while start < n {
       for k in 0..<half {
         let e = start + k
         let o = e + half
-        let wr = tw_re[k]
-        let wi = tw_im[k]
+        let wr = tw_re[k * stride]
+        let wi = tw_im[k * stride]
         let or_ = res[o]
         let oi = ims[o]
         let tr = or_ * wr - oi * wi
