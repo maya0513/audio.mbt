@@ -181,8 +181,42 @@ pub fn decode(data : Bytes) -> @buffer.AudioBuffer raise {
   }
   let count = data_size / bps
   let samples : Array[Double] = Array::make(count, 0.0)
-  for i in 0..<count {
-    samples[i] = decode_sample(data, data_offset + i * bps, kind)
+  // One loop per format: the dispatch on `kind` is hoisted
+  // out of the sample loop, and each loop body is exactly
+  // the corresponding branch of the former per-sample
+  // `decode_sample` (same operations in the same order).
+  match kind {
+    Pcm8 =>
+      for i in 0..<count {
+        samples[i] = (data[data_offset + i].to_int() - 128).to_double() / 127.0
+      }
+    Pcm16 =>
+      for i in 0..<count {
+        samples[i] = @sample.int16_to_double(
+          read_i16le(data, data_offset + i * 2),
+        )
+      }
+    Pcm24 =>
+      for i in 0..<count {
+        let off = data_offset + i * 3
+        let raw = data[off].to_int() |
+          (data[off + 1].to_int() << 8) |
+          (data[off + 2].to_int() << 16)
+        let signed = if raw >= 8388608 { raw - 16777216 } else { raw }
+        samples[i] = signed.to_double() / 8388607.0
+      }
+    Pcm32 =>
+      for i in 0..<count {
+        samples[i] = @sample.int32_to_double(
+          read_i32le(data, data_offset + i * 4),
+        )
+      }
+    Float32 =>
+      for i in 0..<count {
+        samples[i] = Float::reinterpret_from_int(
+          read_i32le(data, data_offset + i * 4),
+        ).to_double()
+      }
   }
   @buffer.AudioBuffer::new(samples, channels~, sample_rate~)
 }
@@ -212,23 +246,6 @@ fn bytes_per_sample(format : SampleFormat) -> Int32 {
 ///|
 fn read_i32le(data : Bytes, offset : Int32) -> Int32 {
   read_u32le(data, offset)
-}
-
-///|
-fn decode_sample(data : Bytes, offset : Int32, kind : SampleFormat) -> Double {
-  match kind {
-    Pcm8 => (data[offset].to_int() - 128).to_double() / 127.0
-    Pcm16 => @sample.int16_to_double(read_i16le(data, offset))
-    Pcm24 => {
-      let raw = data[offset].to_int() |
-        (data[offset + 1].to_int() << 8) |
-        (data[offset + 2].to_int() << 16)
-      let signed = if raw >= 8388608 { raw - 16777216 } else { raw }
-      signed.to_double() / 8388607.0
-    }
-    Pcm32 => @sample.int32_to_double(read_i32le(data, offset))
-    Float32 => Float::reinterpret_from_int(read_i32le(data, offset)).to_double()
-  }
 }
 
 ///|
