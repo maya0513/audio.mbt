@@ -222,3 +222,81 @@ Adopted: Array + unsafe access, confined to the fft package
 internals, where every index is in range by loop
 construction. The public API still validates lengths and
 raises as before.
+
+## Batch-2 hot paths, 2026-12-05 night (native)
+
+New benches were added for the batch-2 paths that had none
+(fir direct convolve, filter Svf/OnePoleLowpass/DcBlocker
+process_block, dynamics LevelDetector process_block, wav
+float32/pcm24 decode, buffer crossfade/mid_side/normalize).
+All judgements are interleaved same-session A/B pairs (git
+stash), comparing run minima, because the machine's speed
+state swings about 2x between runs.
+
+Adopted (identical arithmetic unless noted):
+
+- filter: `Svf::process_block`, `OnePoleLowpass::process_block`
+  and `DcBlocker::process_block` were specialized like
+  `Biquad::process_block` (coefficients/state in locals, no
+  per-sample call or, for Svf, no per-sample `SvfOutput`):
+  svf 4096 min 55.7 -> 32.6 us, onepole 25.0 -> 13.1 us,
+  dcblocker 35.4 -> 10.8 us.
+- dynamics: `LevelDetector::process_block` updates the state
+  in a specialized loop and computes `level()` once at the
+  end instead of per sample (Rms mode also skips a `sqrt`
+  per sample): peak min ~27 -> 15.8 us, rms ~27 -> 15.9 us
+  at 4096 samples.
+- buffer: `crossfade` restructured into region-wise loops
+  (head copy / overlap / tail copy) with the fade gains
+  evaluated once per frame instead of per channel and no
+  per-sample `frames()` division: min 69.8 -> 31.9 us for
+  two 4096-frame buffers with a 1024-frame overlap.
+  `mid_side` and `normalize` were measured and left as-is.
+- fft: `fft_real` now packs even/odd samples into
+  bit-reversed parallel arrays and runs the shared
+  `transform` directly, instead of building a packed
+  `Array[Complex]`, calling `fft` and unpacking again:
+  min 51.2 -> 35.8 us at n = 1024. Bluestein's `chirp`
+  factors are evaluated once into a table instead of three
+  times (pure function of (n, j), identical values):
+  `dft` at n = 999 min 438 -> 362 us.
+- fir: `convolve_fft` uses `fft_real` for both real inputs
+  (min 1.38 -> 1.21 ms for 4096 x 255). This is the one
+  adopted change that alters numerics, at floating-point
+  round-off level only, which is the function's documented
+  contract. Direct `convolve` uses `unsafe_get`/`unsafe_set`
+  in its scatter loop (indices in range by construction,
+  same accumulation order): min 1.03 ms -> 0.71 ms.
+- resample: the kernel weights depend only on the phase of
+  the output position, and with integer rates there are
+  only `to_rate / gcd` distinct phases, so the weights are
+  tabulated once per phase instead of evaluating sin/cos
+  for every tap of every output: 4096 samples 44100 ->
+  48000, min 4.86 ms -> 0.33-0.72 ms. Numeric caveat: `d`
+  is computed from the decomposed position, so kernel
+  arguments can differ from the direct evaluation by about
+  1 ulp (and a boundary tap whose window weight is ~0 can
+  flip in or out); the per-output weight normalisation
+  absorbs this, and a constant signal still comes out
+  exactly constant. Rates with too many phases fall back
+  to the direct loop.
+- wav: `decode` dispatches on the sample format once,
+  with one specialized loop per format (each body is the
+  former `decode_sample` branch verbatim): float32 decode
+  min 31.7 -> 23.9 us, pcm24 21.5 -> 19.2 us, pcm16
+  21.4 -> 16.3 us at 4096 frames stereo.
+
+Tried and reverted:
+
+- resample: `unsafe_get` for the input sample alone
+  (without the phase table) showed no measurable gain --
+  the trig evaluations dominate -- so it only survives
+  inside the adopted phase-table/fallback loops, where it
+  is free.
+
+wasm-gc figures for the same benches (single run each):
+resample 735 us (the phase table removes the trig cost
+that dominates this path on wasm-gc too), convolve 893 us,
+convolve_fft 2.01 ms, fft_real 52 us, dft 999 424 us,
+svf 35.6 us, onepole 16.5 us, dcblocker 14.3 us,
+crossfade 133 us, mid_side 41.8 us.
