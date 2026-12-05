@@ -162,6 +162,121 @@ test "lowpass and highpass coefficients exact values at q 1" {
 }
 
 ///|
+fn check_coeffs(
+  c : @filter.BiquadCoeffs,
+  b0 : Double,
+  b1 : Double,
+  b2 : Double,
+  a1 : Double,
+  a2 : Double,
+) -> Unit raise {
+  let tol = 0.000000000001
+  assert_true(c.b0.is_close(b0, absolute_tolerance=tol))
+  assert_true(c.b1.is_close(b1, absolute_tolerance=tol))
+  assert_true(c.b2.is_close(b2, absolute_tolerance=tol))
+  assert_true(c.a1.is_close(a1, absolute_tolerance=tol))
+  assert_true(c.a2.is_close(a2, absolute_tolerance=tol))
+}
+
+///|
+test "rbj family coefficients exact values" {
+  // Hand-computed from the RBJ Audio EQ Cookbook formulae for
+  // f = 1000 Hz, fs = 48000 Hz (w0 = pi/24), independently of
+  // the implementation. Q = 1 unless noted; the peaking and
+  // shelf designs use +6 dB (A = 10^(6/40)).
+  let notch = try
+    @filter.notch_coeffs(cutoff=1000.0, sample_rate=48000, q=1.0)
+  catch {
+    _ => fail("unexpected")
+  } noraise {
+    v => v
+  }
+  check_coeffs(
+    notch, 0.9387352323117696, -1.8614084445321082, 0.9387352323117696, -1.8614084445321082,
+    0.8774704646235392,
+  )
+  let allpass = try
+    @filter.allpass_coeffs(cutoff=1000.0, sample_rate=48000, q=1.0)
+  catch {
+    _ => fail("unexpected")
+  } noraise {
+    v => v
+  }
+  check_coeffs(
+    allpass, 0.8774704646235392, -1.8614084445321082, 1.0, -1.8614084445321082, 0.8774704646235392,
+  )
+  // The two band-pass designs coincide at Q = 1 (where
+  // alpha = sin(w0)/2), so they are pinned at Q = 2, where
+  // the peak design's b0 = alpha/a0 and the skirt design's
+  // b0 = (sin(w0)/2)/a0 differ by a factor of two.
+  let bp_peak = try
+    @filter.bandpass_peak_coeffs(cutoff=1000.0, sample_rate=48000, q=2.0)
+  catch {
+    _ => fail("unexpected")
+  } noraise {
+    v => v
+  }
+  check_coeffs(
+    bp_peak, 0.031600378776413744, 0.0, -0.031600378776413744, -1.920229656436938,
+    0.9367992424471726,
+  )
+  let bp_skirt = try
+    @filter.bandpass_skirt_coeffs(cutoff=1000.0, sample_rate=48000, q=2.0)
+  catch {
+    _ => fail("unexpected")
+  } noraise {
+    v => v
+  }
+  check_coeffs(
+    bp_skirt, 0.06320075755282749, 0.0, -0.06320075755282749, -1.920229656436938,
+    0.9367992424471726,
+  )
+  let peaking = try
+    @filter.peaking_coeffs(cutoff=1000.0, sample_rate=48000, q=1.0, gain_db=6.0)
+  catch {
+    _ => fail("unexpected")
+  } noraise {
+    v => v
+  }
+  check_coeffs(
+    peaking, 1.043953086990335, -1.8953207239365961, 0.8677222847598566, -1.8953207239365961,
+    0.9116753717501915,
+  )
+  let lowshelf = try
+    @filter.lowshelf_coeffs(
+      cutoff=1000.0,
+      sample_rate=48000,
+      q=1.0,
+      gain_db=6.0,
+    )
+  catch {
+    _ => fail("unexpected")
+  } noraise {
+    v => v
+  }
+  check_coeffs(
+    lowshelf, 1.0243599982147316, -1.8785520979882644, 0.8771300925636172, -1.8842729798075943,
+    0.8957692089590193,
+  )
+  let highshelf = try
+    @filter.highshelf_coeffs(
+      cutoff=1000.0,
+      sample_rate=48000,
+      q=1.0,
+      gain_db=6.0,
+    )
+  catch {
+    _ => fail("unexpected")
+  } noraise {
+    v => v
+  }
+  check_coeffs(
+    highshelf, 1.9478135796460714, -3.6702124978293997, 1.7447914294391973, -1.8338788133685717,
+    0.85627132462444,
+  )
+}
+
+///|
 test "biquad process uses the previous input sample for b1" {
   // Hand-computed: y[n] = 0.5 x[n] + 0.25 x[n-1] + 0.5 y[n-1]
   // for x = [1, 2, 4] gives y = [0.5, 1.5, 3.25].
