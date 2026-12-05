@@ -81,11 +81,13 @@ test "oscillator renders a cycle" {
     v => v
   }
   assert_true(osc.phase_increment() == 0.25)
-  @debug.assert_eq(osc.render(4), [-1.0, -0.5, 0.0, 0.5])
+  // PolyBLEP: the sample at the wrap discontinuity (phase 0)
+  // is pulled to the step midpoint 0; the rest are naive.
+  @debug.assert_eq(osc.render(4), [0.0, -0.5, 0.0, 0.5])
   assert_true(osc.phase() == 0.0)
   osc.reset()
   assert_true(osc.phase() == 0.0)
-  assert_true(osc.next_sample() == -1.0)
+  assert_true(osc.next_sample() == 0.0)
 }
 
 ///|
@@ -169,4 +171,144 @@ test "noise generator seed zero uses the remapped constant" {
   // 1120982980 (hand-computed as above).
   let gen = @oscillator.NoiseGenerator::new(0U)
   assert_true(gen.next_sample() == 1120982980.0 / 4294967296.0 * 2.0 - 1.0)
+}
+
+///|
+test "polyblep square cycle and naive fallback" {
+  let osc = try
+    @oscillator.Oscillator::new(
+      @oscillator.Waveform::Square,
+      frequency=12000.0,
+      sample_rate=48000,
+    )
+  catch {
+    _ => fail("unexpected")
+  } noraise {
+    v => v
+  }
+  // Both discontinuities land on the midpoint; samples away
+  // from the edges are the naive values.
+  @debug.assert_eq(osc.render(4), [0.0, 1.0, 0.0, -1.0])
+  // A zero-frequency oscillator has a zero phase step and
+  // falls back to the naive waveform.
+  let still = try
+    @oscillator.Oscillator::new(
+      @oscillator.Waveform::Square,
+      frequency=0.0,
+      sample_rate=48000,
+    )
+  catch {
+    _ => fail("unexpected")
+  } noraise {
+    v => v
+  }
+  @debug.assert_eq(still.render(3), [1.0, 1.0, 1.0])
+  // Sine and triangle are continuous and uncorrected.
+  let tri = try
+    @oscillator.Oscillator::new(
+      @oscillator.Waveform::Triangle,
+      frequency=12000.0,
+      sample_rate=48000,
+    )
+  catch {
+    _ => fail("unexpected")
+  } noraise {
+    v => v
+  }
+  @debug.assert_eq(tri.render(4), [-1.0, 0.0, 1.0, 0.0])
+}
+
+///|
+test "pink and brown noise are deterministic and bounded" {
+  let a = @oscillator.pink_noise(123U, 4096)
+  let b = @oscillator.pink_noise(123U, 4096)
+  @debug.assert_eq(a, b)
+  let long = @oscillator.pink_noise(123U, 100000)
+  let mut peak = 0.0
+  for v in long {
+    if v.abs() > peak {
+      peak = v.abs()
+    }
+  }
+  assert_true(peak < 1.0)
+  let brown = @oscillator.brown_noise(123U, 100000)
+  @debug.assert_eq(brown, @oscillator.brown_noise(123U, 100000))
+  let mut bpeak = 0.0
+  for v in brown {
+    if v.abs() > bpeak {
+      bpeak = v.abs()
+    }
+  }
+  assert_true(bpeak < 1.0)
+  @debug.assert_eq(@oscillator.pink_noise(1U, 0), [])
+  @debug.assert_eq(@oscillator.brown_noise(1U, 0), [])
+  // Pink and white sequences from one generator interleave on
+  // the shared source but stay deterministic.
+  let g1 = @oscillator.NoiseGenerator::new(5U)
+  let g2 = @oscillator.NoiseGenerator::new(5U)
+  for _ in 0..<100 {
+    @debug.assert_eq(g1.next_pink_sample(), g2.next_pink_sample())
+    @debug.assert_eq(g1.next_brown_sample(), g2.next_brown_sample())
+  }
+}
+
+///|
+test "table oscillator" {
+  let table = [0.0, 1.0, 0.0, -1.0]
+  let osc = try
+    @oscillator.TableOscillator::new(
+      table,
+      frequency=12000.0,
+      sample_rate=48000,
+    )
+  catch {
+    _ => fail("unexpected")
+  } noraise {
+    v => v
+  }
+  assert_true(osc.phase_increment() == 0.25)
+  // One table entry per sample: the table itself, repeated.
+  @debug.assert_eq(osc.render(6), [0.0, 1.0, 0.0, -1.0, 0.0, 1.0])
+  assert_true(osc.phase() == 0.5)
+  osc.reset()
+  assert_true(osc.phase() == 0.0)
+  // Half the rate interpolates linearly between entries.
+  let slow = try
+    @oscillator.TableOscillator::new(table, frequency=6000.0, sample_rate=48000)
+  catch {
+    _ => fail("unexpected")
+  } noraise {
+    v => v
+  }
+  @debug.assert_eq(slow.render(8), [0.0, 0.5, 1.0, 0.5, 0.0, -0.5, -1.0, -0.5])
+  @debug.assert_eq(slow.render(0), [])
+  @debug.assert_eq(slow.render(-2), [])
+}
+
+///|
+test "table oscillator validation" {
+  try
+    @oscillator.TableOscillator::new([], frequency=440.0, sample_rate=48000)
+  catch {
+    @oscillator.OscillatorError::EmptyTable => ()
+    _ => fail("wrong error")
+  } noraise {
+    _ => fail("expected EmptyTable")
+  }
+  try
+    @oscillator.TableOscillator::new([0.0], frequency=-1.0, sample_rate=48000)
+  catch {
+    @oscillator.OscillatorError::InvalidFrequency(f) => assert_true(f == -1.0)
+    _ => fail("wrong error")
+  } noraise {
+    _ => fail("expected InvalidFrequency")
+  }
+  try
+    @oscillator.TableOscillator::new([0.0], frequency=440.0, sample_rate=0)
+  catch {
+    @oscillator.OscillatorError::InvalidSampleRate(r) => @debug.assert_eq(r, 0)
+    _ => fail("wrong error")
+  } noraise {
+    _ => fail("expected InvalidSampleRate")
+  }
 }
