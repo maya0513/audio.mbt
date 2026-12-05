@@ -6,6 +6,49 @@ semantic versioning.
 
 ## [Unreleased]
 
+### Added
+
+- `filter`: the rest of the RBJ family (`bandpass_peak_coeffs`,
+  `bandpass_skirt_coeffs`, `notch_coeffs`, `allpass_coeffs`,
+  `peaking_coeffs`, `lowshelf_coeffs`, `highshelf_coeffs`),
+  the Zavalishin trapezoidal `Svf` (simultaneous low / band /
+  high outputs), `OnePoleLowpass` and `DcBlocker`.
+- `window`: Blackman, Blackman-Harris, Kaiser (series Bessel
+  I0), FlatTop, Bartlett and Welch window kinds.
+- `fft`: `fft_real` (even/odd packing), arbitrary-length
+  `dft` (Bluestein), `dct2` / `dct3`, and `goertzel` single-bin
+  analysis. `FftError` gains `InvalidBin`.
+- New package `fir`: windowed-sinc low-pass / high-pass
+  design, direct `convolve` and FFT-based `convolve_fft`.
+- New package `resample`: windowed-sinc resampling between
+  two rates given as parameters.
+- New package `dynamics`: peak / RMS `LevelDetector` with
+  attack/release smoothing and the static soft-knee
+  `gain_reduction_db` curve. No presets, makeup gain or
+  side-chaining.
+- `sample`: deterministic TPDF `Ditherer` (explicit seed) for
+  int16 / int32 quantisation.
+- `envelope`: `trigger_from_current` on all envelopes, plus
+  AR (`Ar` / `ArEnvelope`) and ASR (`Asr` / `AsrEnvelope`)
+  parameter types and state machines.
+- `oscillator`: polyBLEP correction for square and sawtooth
+  in `Oscillator`, pink (Paul Kellet) and brown noise on
+  `NoiseGenerator`, and `TableOscillator` over caller-supplied
+  tables. `OscillatorError` gains `EmptyTable`.
+- `buffer`: `normalize` (explicit peak target), `fade_in` /
+  `fade_out` (linear and equal-power), silence detection and
+  `trim_silence`, `crossfade`, `mid_side` / `from_mid_side`
+  and `reverse`. `BufferError` gains `InvalidPeakTarget` and
+  `InvalidThreshold`.
+- New package `analysis`: autocorrelation, zero-crossing
+  rate, spectral centroid and spectral flatness (numeric
+  outputs only).
+- `wav`: `decode` now accepts PCM 8/24/32-bit and float32 in
+  addition to PCM16; `encode_format` writes any of them via
+  the new `SampleFormat` enum; `decode_smpl` / `encode_smpl`
+  handle the `smpl` chunk as raw numeric metadata
+  (`SmplMetadata` / `SmplLoop`) separate from `AudioBuffer`.
+
 ### Changed
 
 - Breaking: same-type constructor and design-function
@@ -22,6 +65,12 @@ semantic versioning.
   read-only fields instead of `pub(all)`, so the invariants
   validated by `AudioBuffer::new` cannot be bypassed by field
   mutation.
+- `Adsr` is now a `pub struct` with read-only fields, like
+  `AudioBuffer`.
+- `wav`: format tag 3 (float) and 8-bit PCM no longer raise
+  `UnsupportedFormat` / `UnsupportedBits` from `decode`; they
+  are supported (see Added). Format 6 and 12-bit PCM remain
+  unsupported examples in the tests.
 
 ## [0.1.0] - 2026-12-05
 
