@@ -361,30 +361,32 @@ test "wav sample format roundtrips" {
 
 ///|
 fn sample_metadata() -> @wav.SmplMetadata {
+  // Every field carries a distinctive value, so a field-order
+  // mix-up in encode or decode cannot round-trip unnoticed.
   @wav.SmplMetadata::new(
-    manufacturer=0,
-    product=0,
+    manufacturer=7,
+    product=9,
     sample_period=@wav.sample_period_for(48000),
     midi_unity_note=69,
-    midi_pitch_fraction=0,
-    smpte_format=0,
-    smpte_offset=0,
+    midi_pitch_fraction=12345,
+    smpte_format=25,
+    smpte_offset=16909060,
     sampler_data=0,
     loops=[
       @wav.SmplLoop::new(
-        cue_point_id=0,
+        cue_point_id=11,
         loop_type=0,
         start_frame=100,
         end_frame=200,
-        fraction=0,
-        play_count=0,
+        fraction=777,
+        play_count=3,
       ),
       @wav.SmplLoop::new(
         cue_point_id=1,
         loop_type=1,
         start_frame=300,
         end_frame=400,
-        fraction=0,
+        fraction=555,
         play_count=5,
       ),
     ],
@@ -420,15 +422,24 @@ test "wav smpl roundtrip" {
   }
   match read {
     Some(m) => {
-      @debug.assert_eq(m.manufacturer, 0)
-      @debug.assert_eq(m.sample_period, 20833)
-      @debug.assert_eq(m.midi_unity_note, 69)
-      @debug.assert_eq(m.loops.length(), 2)
-      @debug.assert_eq(m.loops[0].start_frame, 100)
-      @debug.assert_eq(m.loops[0].end_frame, 200)
-      @debug.assert_eq(m.loops[1].cue_point_id, 1)
-      @debug.assert_eq(m.loops[1].loop_type, 1)
-      @debug.assert_eq(m.loops[1].play_count, 5)
+      // Every field of the header and of both loop records.
+      @debug.assert_eq(m.manufacturer, meta.manufacturer)
+      @debug.assert_eq(m.product, meta.product)
+      @debug.assert_eq(m.sample_period, meta.sample_period)
+      @debug.assert_eq(m.midi_unity_note, meta.midi_unity_note)
+      @debug.assert_eq(m.midi_pitch_fraction, meta.midi_pitch_fraction)
+      @debug.assert_eq(m.smpte_format, meta.smpte_format)
+      @debug.assert_eq(m.smpte_offset, meta.smpte_offset)
+      @debug.assert_eq(m.sampler_data, meta.sampler_data)
+      @debug.assert_eq(m.loops.length(), meta.loops.length())
+      for i in 0..<meta.loops.length() {
+        @debug.assert_eq(m.loops[i].cue_point_id, meta.loops[i].cue_point_id)
+        @debug.assert_eq(m.loops[i].loop_type, meta.loops[i].loop_type)
+        @debug.assert_eq(m.loops[i].start_frame, meta.loops[i].start_frame)
+        @debug.assert_eq(m.loops[i].end_frame, meta.loops[i].end_frame)
+        @debug.assert_eq(m.loops[i].fraction, meta.loops[i].fraction)
+        @debug.assert_eq(m.loops[i].play_count, meta.loops[i].play_count)
+      }
     }
     None => fail("expected Some")
   }
@@ -650,4 +661,109 @@ test "bench wav decode pcm24 4096 frames stereo" (b : @bench.T) {
       },
     )
   })
+}
+
+///|
+/// Build a minimal mono PCM WAV file (format 1) around a raw
+/// sample payload, byte by byte from the RIFF specification.
+fn pcm_fixture(bits : Int32, payload : Array[Byte]) -> Bytes {
+  let out : Array[Byte] = []
+  let push_tag = fn(s : String) -> Unit {
+    for ch in s {
+      out.push(ch.to_int().to_byte())
+    }
+  }
+  let push_u32le = fn(v : Int32) -> Unit {
+    out.push(v.to_byte())
+    out.push((v >> 8).to_byte())
+    out.push((v >> 16).to_byte())
+    out.push((v >> 24).to_byte())
+  }
+  let push_u16le = fn(v : Int32) -> Unit {
+    out.push(v.to_byte())
+    out.push((v >> 8).to_byte())
+  }
+  let bps = bits / 8
+  push_tag("RIFF")
+  push_u32le(36 + payload.length())
+  push_tag("WAVE")
+  push_tag("fmt ")
+  push_u32le(16)
+  push_u16le(1) // PCM
+  push_u16le(1) // mono
+  push_u32le(48000)
+  push_u32le(48000 * bps) // byte rate
+  push_u16le(bps) // block align
+  push_u16le(bits)
+  push_tag("data")
+  push_u32le(payload.length())
+  for b in payload {
+    out.push(b)
+  }
+  Bytes::from_array(out[:])
+}
+
+///|
+test "wav decode pcm8 golden bytes" {
+  // Hand-written 8-bit payload, decoded by the documented
+  // convention (byte - 128) / 127: 0xFF is full scale, the
+  // midpoint 0x80 is exactly zero, and one step either side
+  // of it is +-1/127. These bytes were not produced by
+  // encode_format, so a convention error shared by encode
+  // and decode cannot hide.
+  let bytes = pcm_fixture(8, [b'\xFF', b'\x00', b'\x80', b'\x81', b'\x7F'])
+  let back = try @wav.decode(bytes) catch {
+    _ => fail("decode failed")
+  } noraise {
+    v => v
+  }
+  @debug.assert_eq(back.channels, 1)
+  @debug.assert_eq(back.sample_rate, 48000)
+  @debug.assert_eq(back.samples.length(), 5)
+  assert_true(back.samples[0] == 1.0)
+  assert_true(
+    back.samples[1].is_close(-1.0078740157480315, absolute_tolerance=1.0e-12),
+  )
+  assert_true(back.samples[2] == 0.0)
+  assert_true(
+    back.samples[3].is_close(0.007874015748031496, absolute_tolerance=1.0e-12),
+  )
+  assert_true(
+    back.samples[4].is_close(-0.007874015748031496, absolute_tolerance=1.0e-12),
+  )
+}
+
+///|
+test "wav decode pcm24 golden bytes" {
+  // Hand-written 24-bit little-endian payload, decoded as
+  // signed / 8388607: the maximum is exactly 1.0, the minimum
+  // (0x800000) is -8388608/8388607, and one LSB is
+  // 1/8388607 (in both directions: 0x000001 and 0xFFFFFF).
+  let bytes = pcm_fixture(24, [
+    b'\xFF', b'\xFF', b'\x7F', // 8388607 -> 1.0
+     b'\x00', b'\x00', b'\x80', // -8388608
+     b'\x01', b'\x00', b'\x00', // 1
+     b'\xFF', b'\xFF', b'\xFF', // -1
+     b'\x00', b'\x00', b'\x00', // 0
+  ])
+  let back = try @wav.decode(bytes) catch {
+    _ => fail("decode failed")
+  } noraise {
+    v => v
+  }
+  @debug.assert_eq(back.samples.length(), 5)
+  assert_true(back.samples[0] == 1.0)
+  assert_true(
+    back.samples[1].is_close(-1.0000001192093038, absolute_tolerance=1.0e-12),
+  )
+  assert_true(
+    back.samples[2].is_close(1.1920930376163766e-07, absolute_tolerance=1.0e-15),
+  )
+  assert_true(
+    back.samples[3].is_close(
+      -1.1920930376163766e-07,
+      absolute_tolerance=1.0e-15,
+    ),
+  )
+  assert_true(back.samples[4] == 0.0)
 }
