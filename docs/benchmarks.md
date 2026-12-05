@@ -119,3 +119,38 @@ session's load, so the simpler code stays):
 - Envelope stage denominators cached as `Double` fields: about
   4%, not worth the extra state.
 
+## Update 2026-12-05 (re-measurement of deferred tuning)
+
+The three tunings deferred earlier in the day (machine under heavy
+load) were re-measured in the evening with interleaved same-session
+A/B (new code vs old code restored via git stash, moon bench
+--target native, per-package runs). Load average was 0.2-0.7
+throughout, but the machine still showed bimodal speed states
+(a ~2x band, consistent with the powersave governor ramping CPU
+frequency): the same code measured e.g. 48 us in one stretch and
+~100-110 us in another, and a cold first run after idle could read
+~15 us where the warmed value is ~6.5 us. Only paired runs inside
+the same speed state were used for decisions; absolute numbers
+below are the warmed/fast-state values unless noted.
+
+- Buffer preallocation (apply_gain, clipped, mix, channel,
+  from_planar rewritten to allocate once): reverted. Across 9
+  runs per variant, old code gave apply_gain 4.92 us (min) /
+  ~5.14 us (median), mix 8.47 / 8.56 us, from_planar 7.96 /
+  8.01 us; the preallocated version gave 5.42 / 5.83 us, 10.01 /
+  12.67 us, 8.48 / 11.05 us. It never beat the old code on any
+  of the three benchmarks and was clearly slower and noisier on
+  mix and from_planar. The simpler push-based code stays.
+- Ring buffer normalize_index avoidance (conditional subtraction
+  in push/pop/to_array; normalize_index itself kept):
+  adopted (commit 9dc92ac). Paired cycles in the fast state:
+  push/pop 4096 pairs 47.68 / 51.53 / 47.65 us (old) ->
+  43.72 / 44.93 / 45.65 us (new), about 9% faster; in the slow
+  state the same comparison read ~109 us -> ~99 us. The gain is
+  consistent in both states and across every paired cycle.
+- Envelope denominator caching (attack/decay/release sample
+  counts as Double fields): reverted. Warmed fast-state
+  values are 6.54 us (old) vs 6.29-6.32 us (new), about 4% --
+  the same size as the earlier finding, and not worth the extra
+  state. (Cold runs of the old code read ~15 us; that is the
+  frequency-ramp artifact, not the code.)
