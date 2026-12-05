@@ -73,7 +73,11 @@ pub fn RingBuffer::push(self : RingBuffer, value : Double) -> Bool {
   if self.is_full() {
     false
   } else {
-    self.data[normalize_index(self.head + self.len, self.capacity())] = value
+    let mut idx = self.head + self.len
+    if idx >= self.capacity() {
+      idx = idx - self.capacity()
+    }
+    self.data[idx] = value
     self.len = self.len + 1
     true
   }
@@ -86,7 +90,11 @@ pub fn RingBuffer::pop(self : RingBuffer) -> Double? {
     None
   } else {
     let value = self.data[self.head]
-    self.head = normalize_index(self.head + 1, self.capacity())
+    if self.head + 1 >= self.capacity() {
+      self.head = 0
+    } else {
+      self.head = self.head + 1
+    }
     self.len = self.len - 1
     Some(value)
   }
@@ -114,7 +122,11 @@ pub fn RingBuffer::clear(self : RingBuffer) -> Unit {
 pub fn RingBuffer::to_array(self : RingBuffer) -> Array[Double] {
   let out : Array[Double] = []
   for i in 0..<self.len {
-    out.push(self.data[normalize_index(self.head + i, self.capacity())])
+    let mut idx = self.head + i
+    if idx >= self.capacity() {
+      idx = idx - self.capacity()
+    }
+    out.push(self.data[idx])
   }
   out
 }
