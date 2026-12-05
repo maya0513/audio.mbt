@@ -1,5 +1,6 @@
 import {
   "maya0513/audio/sample",
+  "moonbitlang/core/math",
 }
 
 import {

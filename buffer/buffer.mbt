@@ -9,6 +9,8 @@ pub(all) suberror BufferError {
   FrameMismatch(expected~ : Int32, actual~ : Int32)
   SampleRateMismatch(expected~ : Int32, actual~ : Int32)
   ChannelOutOfRange(index~ : Int32, channels~ : Int32)
+  InvalidPeakTarget(Double)
+  InvalidThreshold(Double)
 }
 
 ///|
@@ -186,4 +188,316 @@ pub fn AudioBuffer::rms(self : AudioBuffer) -> Double {
     }
     (sum / self.samples.length().to_double()).sqrt()
   }
+}
+
+///|
+/// Fade curve shapes for `fade_in`, `fade_out` and `crossfade`.
+#derive(Eq, Debug)
+pub(all) enum FadeCurve {
+  Linear
+  EqualPower
+}
+
+///|
+fn fade_up(curve : FadeCurve, t : Double) -> Double {
+  match curve {
+    Linear => t
+    EqualPower => @math.sin(t * @math.PI / 2.0)
+  }
+}
+
+///|
+fn fade_down(curve : FadeCurve, t : Double) -> Double {
+  match curve {
+    Linear => 1.0 - t
+    EqualPower => @math.cos(t * @math.PI / 2.0)
+  }
+}
+
+///|
+/// Return a copy scaled so the peak absolute sample equals
+/// `target_peak`. A silent buffer is returned unchanged (there
+/// is no finite gain that normalises it). This is scaling to
+/// an explicit numeric target only; no loudness standard is
+/// involved.
+pub fn AudioBuffer::normalize(
+  self : AudioBuffer,
+  target_peak~ : Double,
+) -> AudioBuffer raise BufferError {
+  if target_peak < 0.0 || target_peak.is_nan() {
+    raise BufferError::InvalidPeakTarget(target_peak)
+  }
+  let peak = self.peak()
+  if peak == 0.0 {
+    {
+      samples: self.samples.copy(),
+      channels: self.channels,
+      sample_rate: self.sample_rate,
+    }
+  } else {
+    self.apply_gain(target_peak / peak)
+  }
+}
+
+///|
+/// Return a copy faded in over the first `frames` frames
+/// (clamped to the buffer length). The gain at faded frame `i`
+/// is the curve evaluated at `i / frames`, so the first frame
+/// is silent and full gain is reached after the fade.
+pub fn AudioBuffer::fade_in(
+  self : AudioBuffer,
+  frames~ : Int32,
+  curve~ : FadeCurve,
+) -> AudioBuffer raise BufferError {
+  if frames < 0 {
+    raise BufferError::InvalidFrames(frames)
+  }
+  let total = self.frames()
+  let span = if frames < total { frames } else { total }
+  let out : Array[Double] = Array::make(self.samples.length(), 0.0)
+  for f in 0..<total {
+    let gain = if span == 0 || f >= span {
+      1.0
+    } else {
+      fade_up(curve, f.to_double() / span.to_double())
+    }
+    for c in 0..<self.channels {
+      out[f * self.channels + c] = self.samples[f * self.channels + c] * gain
+    }
+  }
+  { samples: out, channels: self.channels, sample_rate: self.sample_rate, }
+}
+
+///|
+/// Return a copy faded out over the last `frames` frames
+/// (clamped to the buffer length), mirroring `fade_in`: the
+/// last frame is silent.
+pub fn AudioBuffer::fade_out(
+  self : AudioBuffer,
+  frames~ : Int32,
+  curve~ : FadeCurve,
+) -> AudioBuffer raise BufferError {
+  if frames < 0 {
+    raise BufferError::InvalidFrames(frames)
+  }
+  let total = self.frames()
+  let span = if frames < total { frames } else { total }
+  let out : Array[Double] = Array::make(self.samples.length(), 0.0)
+  for f in 0..<total {
+    let gain = if span == 0 || f < total - span {
+      1.0
+    } else {
+      let i = f - (total - span)
+      fade_up(curve, (span - 1 - i).to_double() / span.to_double())
+    }
+    for c in 0..<self.channels {
+      out[f * self.channels + c] = self.samples[f * self.channels + c] * gain
+    }
+  }
+  { samples: out, channels: self.channels, sample_rate: self.sample_rate, }
+}
+
+///|
+fn AudioBuffer::frame_is_silent(
+  self : AudioBuffer,
+  frame : Int32,
+  threshold : Double,
+) -> Bool {
+  for c in 0..<self.channels {
+    if self.samples[frame * self.channels + c].abs() > threshold {
+      return false
+    }
+  }
+  true
+}
+
+///|
+fn check_threshold(threshold : Double) -> Unit raise BufferError {
+  if threshold < 0.0 || threshold.is_nan() {
+    raise BufferError::InvalidThreshold(threshold)
+  }
+}
+
+///|
+/// Number of leading frames whose channels all stay within
+/// `threshold` (absolute value).
+pub fn AudioBuffer::leading_silence_frames(
+  self : AudioBuffer,
+  threshold~ : Double,
+) -> Int32 raise BufferError {
+  check_threshold(threshold)
+  let mut count = 0
+  while count < self.frames() && self.frame_is_silent(count, threshold) {
+    count = count + 1
+  }
+  count
+}
+
+///|
+/// Number of trailing silent frames; see
+/// `leading_silence_frames`.
+pub fn AudioBuffer::trailing_silence_frames(
+  self : AudioBuffer,
+  threshold~ : Double,
+) -> Int32 raise BufferError {
+  check_threshold(threshold)
+  let mut count = 0
+  while count < self.frames() &&
+        self.frame_is_silent(self.frames() - 1 - count, threshold) {
+    count = count + 1
+  }
+  count
+}
+
+///|
+/// Return a copy with leading and trailing silent frames (per
+/// `leading_silence_frames`) removed. An all-silent buffer
+/// becomes an empty buffer of the same format. The decision is
+/// purely the threshold comparison: no content judgement.
+pub fn AudioBuffer::trim_silence(
+  self : AudioBuffer,
+  threshold~ : Double,
+) -> AudioBuffer raise BufferError {
+  let lead = self.leading_silence_frames(threshold~)
+  let trail = self.trailing_silence_frames(threshold~)
+  let keep = self.frames() - lead - trail
+  if keep <= 0 {
+    AudioBuffer::new([], channels=self.channels, sample_rate=self.sample_rate)
+  } else {
+    let out : Array[Double] = Array::make(keep * self.channels, 0.0)
+    for i in 0..<(keep * self.channels) {
+      out[i] = self.samples[lead * self.channels + i]
+    }
+    { samples: out, channels: self.channels, sample_rate: self.sample_rate, }
+  }
+}
+
+///|
+/// Crossfade into `other` over `frames` frames: the result has
+/// `self.frames() + other.frames() - frames` frames, with the
+/// overlap region mixed by the fade curves. Both buffers must
+/// share format, and `frames` must not exceed either length.
+pub fn AudioBuffer::crossfade(
+  self : AudioBuffer,
+  other : AudioBuffer,
+  frames~ : Int32,
+  curve~ : FadeCurve,
+) -> AudioBuffer raise BufferError {
+  if other.channels != self.channels {
+    raise BufferError::ChannelMismatch(
+      expected=self.channels,
+      actual=other.channels,
+    )
+  }
+  if other.sample_rate != self.sample_rate {
+    raise BufferError::SampleRateMismatch(
+      expected=self.sample_rate,
+      actual=other.sample_rate,
+    )
+  }
+  if frames < 0 {
+    raise BufferError::InvalidFrames(frames)
+  }
+  let limit = if self.frames() < other.frames() {
+    self.frames()
+  } else {
+    other.frames()
+  }
+  if frames > limit {
+    raise BufferError::FrameMismatch(expected=limit, actual=frames)
+  }
+  let total = self.frames() + other.frames() - frames
+  let out : Array[Double] = Array::make(total * self.channels, 0.0)
+  for f in 0..<total {
+    for c in 0..<self.channels {
+      let idx = f * self.channels + c
+      if f < self.frames() - frames {
+        out[idx] = self.samples[idx]
+      } else if f >= self.frames() {
+        out[idx] = other.samples[(f - self.frames() + frames) * self.channels +
+          c]
+      } else {
+        let i = f - (self.frames() - frames)
+        let t = i.to_double() / frames.to_double()
+        out[idx] = self.samples[idx] * fade_down(curve, t) +
+          other.samples[i * self.channels + c] * fade_up(curve, t)
+      }
+    }
+  }
+  { samples: out, channels: self.channels, sample_rate: self.sample_rate, }
+}
+
+///|
+/// Split a stereo buffer into its mid (mono sum / 2) and side
+/// (mono difference / 2) signals, each a mono buffer. Raises
+/// `BufferError::ChannelMismatch` unless the buffer is stereo.
+pub fn AudioBuffer::mid_side(
+  self : AudioBuffer,
+) -> (AudioBuffer, AudioBuffer) raise BufferError {
+  if self.channels != 2 {
+    raise BufferError::ChannelMismatch(expected=2, actual=self.channels)
+  }
+  let frames = self.frames()
+  let mid : Array[Double] = Array::make(frames, 0.0)
+  let side : Array[Double] = Array::make(frames, 0.0)
+  for f in 0..<frames {
+    let l = self.samples[f * 2]
+    let r = self.samples[f * 2 + 1]
+    mid[f] = (l + r) / 2.0
+    side[f] = (l - r) / 2.0
+  }
+  (
+    { samples: mid, channels: 1, sample_rate: self.sample_rate, },
+    { samples: side, channels: 1, sample_rate: self.sample_rate, },
+  )
+}
+
+///|
+/// Combine mono mid and side signals back into a stereo
+/// buffer: `L = mid + side`, `R = mid - side`. The exact
+/// inverse of `AudioBuffer::mid_side`.
+pub fn from_mid_side(
+  mid : AudioBuffer,
+  side : AudioBuffer,
+) -> AudioBuffer raise BufferError {
+  if mid.channels != 1 {
+    raise BufferError::ChannelMismatch(expected=1, actual=mid.channels)
+  }
+  if side.channels != 1 {
+    raise BufferError::ChannelMismatch(expected=1, actual=side.channels)
+  }
+  if side.frames() != mid.frames() {
+    raise BufferError::FrameMismatch(
+      expected=mid.frames(),
+      actual=side.frames(),
+    )
+  }
+  if side.sample_rate != mid.sample_rate {
+    raise BufferError::SampleRateMismatch(
+      expected=mid.sample_rate,
+      actual=side.sample_rate,
+    )
+  }
+  let frames = mid.frames()
+  let out : Array[Double] = Array::make(frames * 2, 0.0)
+  for f in 0..<frames {
+    out[f * 2] = mid.samples[f] + side.samples[f]
+    out[f * 2 + 1] = mid.samples[f] - side.samples[f]
+  }
+  { samples: out, channels: 2, sample_rate: mid.sample_rate, }
+}
+
+///|
+/// Return a copy with the frame order reversed (channels stay
+/// together within each frame).
+pub fn AudioBuffer::reverse(self : AudioBuffer) -> AudioBuffer {
+  let frames = self.frames()
+  let out : Array[Double] = Array::make(self.samples.length(), 0.0)
+  for f in 0..<frames {
+    for c in 0..<self.channels {
+      out[f * self.channels + c] = self.samples[(frames - 1 - f) * self.channels +
+        c]
+    }
+  }
+  { samples: out, channels: self.channels, sample_rate: self.sample_rate, }
 }
