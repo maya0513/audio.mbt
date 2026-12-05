@@ -2,6 +2,7 @@
 /// Errors raised by the FFT.
 pub(all) suberror FftError {
   InvalidLength(Int32)
+  InvalidBin(Int32)
 }
 
 ///|
@@ -220,4 +221,194 @@ pub fn magnitude_spectrum(
     out[k] = (re * re + im * im).sqrt()
   }
   out
+}
+
+///|
+/// FFT of a real-valued signal, computed with a single half-size
+/// complex FFT by packing the even samples into the real parts
+/// and the odd samples into the imaginary parts. The result is
+/// identical (to floating-point round-off) to `fft` of the
+/// complex embedding, at about half the cost. The length must
+/// be a power of two.
+pub fn fft_real(samples : Array[Double]) -> Array[Complex] raise FftError {
+  let n = samples.length()
+  if !is_power_of_two(n) {
+    raise FftError::InvalidLength(n)
+  }
+  if n == 1 {
+    return [{ re: samples[0], im: 0.0, }]
+  }
+  let m = n / 2
+  let packed : Array[Complex] = Array::make(m, Complex::zero())
+  for j in 0..<m {
+    packed[j] = { re: samples[2 * j], im: samples[2 * j + 1], }
+  }
+  let z = fft(packed)
+  let out : Array[Complex] = Array::make(n, Complex::zero())
+  for k in 0..<m {
+    let zk = z[k]
+    let zmk = z[(m - k) % m].conj()
+    // E = (Z[k] + conj(Z[-k])) / 2: DFT of the even samples.
+    let er = 0.5 * (zk.re + zmk.re)
+    let ei = 0.5 * (zk.im + zmk.im)
+    // O = -i (Z[k] - conj(Z[-k])) / 2: DFT of the odd samples.
+    let dr = zk.re - zmk.re
+    let di = zk.im - zmk.im
+    let or_ = 0.5 * di
+    let oi = -0.5 * dr
+    let angle = -2.0 * @math.PI * k.to_double() / n.to_double()
+    let wr = @math.cos(angle)
+    let wi = @math.sin(angle)
+    let tr = or_ * wr - oi * wi
+    let ti = or_ * wi + oi * wr
+    out[k] = { re: er + tr, im: ei + ti, }
+    out[k + m] = { re: er - tr, im: ei - ti, }
+  }
+  out
+}
+
+///|
+fn chirp(n : Int32, m : Int32) -> Complex {
+  let md = m.to_double()
+  let angle = -@math.PI * md * md / n.to_double()
+  { re: @math.cos(angle), im: @math.sin(angle), }
+}
+
+///|
+/// Bluestein's algorithm: an arbitrary-length DFT expressed as
+/// a convolution, evaluated with the power-of-two `fft`.
+fn bluestein(input : Array[Complex]) -> Array[Complex] raise FftError {
+  let n = input.length()
+  let mut size = 1
+  while size < 2 * n - 1 {
+    size = size * 2
+  }
+  let a : Array[Complex] = Array::make(size, Complex::zero())
+  for j in 0..<n {
+    a[j] = input[j].mul(chirp(n, j))
+  }
+  let b : Array[Complex] = Array::make(size, Complex::zero())
+  b[0] = { re: 1.0, im: 0.0, }
+  for m in 1..<n {
+    let c = chirp(n, m).conj()
+    b[m] = c
+    b[size - m] = c
+  }
+  let fa = fft(a)
+  let fb = fft(b)
+  let prod : Array[Complex] = Array::make(size, Complex::zero())
+  for i in 0..<size {
+    prod[i] = fa[i].mul(fb[i])
+  }
+  // `ifft` includes the 1/size factor, so its output is the
+  // circular convolution itself; no rescaling is needed.
+  let conv = ifft(prod)
+  let out : Array[Complex] = Array::make(n, Complex::zero())
+  for k in 0..<n {
+    out[k] = conv[k].mul(chirp(n, k))
+  }
+  out
+}
+
+///|
+/// Discrete Fourier transform of any positive length. Power-of-
+/// two lengths use `fft`; other lengths use Bluestein's
+/// algorithm. Raises `FftError::InvalidLength` for empty input.
+pub fn dft(input : Array[Complex]) -> Array[Complex] raise FftError {
+  let n = input.length()
+  if n == 0 {
+    raise FftError::InvalidLength(0)
+  }
+  if is_power_of_two(n) {
+    fft(input)
+  } else {
+    bluestein(input)
+  }
+}
+
+///|
+/// DCT-II, unnormalised apart from the factor 2:
+/// `X[k] = 2 * sum_n x[n] cos(pi k (2n + 1) / (2N))`. Direct
+/// O(N^2) evaluation; any positive length. Together with
+/// `dct3`, `dct3(dct2(x)) = 2N x`.
+pub fn dct2(input : Array[Double]) -> Array[Double] raise FftError {
+  let n = input.length()
+  if n == 0 {
+    raise FftError::InvalidLength(0)
+  }
+  let out : Array[Double] = Array::make(n, 0.0)
+  for k in 0..<n {
+    let mut sum = 0.0
+    for j in 0..<n {
+      sum = sum +
+        input[j] *
+        @math.cos(
+          @math.PI *
+          k.to_double() *
+          (2 * j + 1).to_double() /
+          (2 * n).to_double(),
+        )
+    }
+    out[k] = 2.0 * sum
+  }
+  out
+}
+
+///|
+/// DCT-III, the companion transform of `dct2`:
+/// `X[k] = x[0] + 2 * sum_{n>=1} x[n] cos(pi n (2k + 1) / (2N))`.
+pub fn dct3(input : Array[Double]) -> Array[Double] raise FftError {
+  let n = input.length()
+  if n == 0 {
+    raise FftError::InvalidLength(0)
+  }
+  let out : Array[Double] = Array::make(n, 0.0)
+  for k in 0..<n {
+    let mut sum = input[0]
+    for j in 1..<n {
+      sum = sum +
+        2.0 *
+        input[j] *
+        @math.cos(
+          @math.PI *
+          j.to_double() *
+          (2 * k + 1).to_double() /
+          (2 * n).to_double(),
+        )
+    }
+    out[k] = sum
+  }
+  out
+}
+
+///|
+/// Evaluate a single DFT bin of a real signal with Goertzel's
+/// algorithm: O(N) time and O(1) state, for when only one
+/// frequency matters. `bin` must satisfy `0 <= bin < N`.
+pub fn goertzel(
+  samples : Array[Double],
+  bin~ : Int32,
+) -> Complex raise FftError {
+  let n = samples.length()
+  if n == 0 {
+    raise FftError::InvalidLength(0)
+  }
+  if bin < 0 || bin >= n {
+    raise FftError::InvalidBin(bin)
+  }
+  let w = 2.0 * @math.PI * bin.to_double() / n.to_double()
+  let coeff = 2.0 * @math.cos(w)
+  let cos_w = @math.cos(w)
+  let sin_w = @math.sin(w)
+  let mut s1 = 0.0
+  let mut s2 = 0.0
+  for x in samples {
+    let s = x + coeff * s1 - s2
+    s2 = s1
+    s1 = s
+  }
+  // X[k] = e^{iw} (s1 - e^{-iw} s2), expanded into real parts.
+  let re0 = s1 - cos_w * s2
+  let im0 = sin_w * s2
+  { re: cos_w * re0 - sin_w * im0, im: sin_w * re0 + cos_w * im0, }
 }
