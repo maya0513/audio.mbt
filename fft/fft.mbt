@@ -239,21 +239,36 @@ pub fn fft_real(samples : Array[Double]) -> Array[Complex] raise FftError {
     return [{ re: samples[0], im: 0.0, }]
   }
   let m = n / 2
-  let packed : Array[Complex] = Array::make(m, Complex::zero())
+  let bits = log2_int(m)
+  // Pack the even samples into the real parts and the odd
+  // samples into the imaginary parts, in bit-reversed order,
+  // and run the shared transform directly: this is the same
+  // half-size FFT that `fft` of the packed complex array
+  // computes (same arithmetic), without materializing the
+  // packed array or its complex result.
+  let res : Array[Double] = Array::make(m, 0.0)
+  let ims : Array[Double] = Array::make(m, 0.0)
   for j in 0..<m {
-    packed[j] = { re: samples[2 * j], im: samples[2 * j + 1], }
+    let r = bit_reverse(j, bits)
+    res.unsafe_set(r, samples[2 * j])
+    ims.unsafe_set(r, samples[2 * j + 1])
   }
-  let z = fft(packed)
+  transform(res, ims, m)
   let out : Array[Complex] = Array::make(n, Complex::zero())
   for k in 0..<m {
-    let zk = z[k]
-    let zmk = z[(m - k) % m].conj()
+    let zkr = res.unsafe_get(k)
+    let zki = ims.unsafe_get(k)
+    // conj(Z[-k]): the mirrored index (m - k) % m, which is 0
+    // for k == 0 and m - k otherwise.
+    let mk = if k == 0 { 0 } else { m - k }
+    let zmr = res.unsafe_get(mk)
+    let zmi = -ims.unsafe_get(mk)
     // E = (Z[k] + conj(Z[-k])) / 2: DFT of the even samples.
-    let er = 0.5 * (zk.re + zmk.re)
-    let ei = 0.5 * (zk.im + zmk.im)
+    let er = 0.5 * (zkr + zmr)
+    let ei = 0.5 * (zki + zmi)
     // O = -i (Z[k] - conj(Z[-k])) / 2: DFT of the odd samples.
-    let dr = zk.re - zmk.re
-    let di = zk.im - zmk.im
+    let dr = zkr - zmr
+    let di = zki - zmi
     let or_ = 0.5 * di
     let oi = -0.5 * dr
     let angle = -2.0 * @math.PI * k.to_double() / n.to_double()
@@ -283,14 +298,21 @@ fn bluestein(input : Array[Complex]) -> Array[Complex] raise FftError {
   while size < 2 * n - 1 {
     size = size * 2
   }
+  // The chirp factors are a pure function of (n, j): evaluate
+  // each once into a table instead of three times (for `a`,
+  // for `b` and for the output scaling).
+  let chirps : Array[Complex] = Array::make(n, Complex::zero())
+  for j in 0..<n {
+    chirps[j] = chirp(n, j)
+  }
   let a : Array[Complex] = Array::make(size, Complex::zero())
   for j in 0..<n {
-    a[j] = input[j].mul(chirp(n, j))
+    a[j] = input[j].mul(chirps[j])
   }
   let b : Array[Complex] = Array::make(size, Complex::zero())
   b[0] = { re: 1.0, im: 0.0, }
   for m in 1..<n {
-    let c = chirp(n, m).conj()
+    let c = chirps[m].conj()
     b[m] = c
     b[size - m] = c
   }
@@ -305,7 +327,7 @@ fn bluestein(input : Array[Complex]) -> Array[Complex] raise FftError {
   let conv = ifft(prod)
   let out : Array[Complex] = Array::make(n, Complex::zero())
   for k in 0..<n {
-    out[k] = conv[k].mul(chirp(n, k))
+    out[k] = conv[k].mul(chirps[k])
   }
   out
 }
