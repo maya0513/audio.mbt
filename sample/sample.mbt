@@ -101,3 +101,48 @@ pub fn gain_to_db(gain : Double) -> Double raise SampleError {
   }
   20.0 * @math.log10(gain)
 }
+
+///|
+/// A deterministic TPDF dither source for quantisation. Uses
+/// the same 32-bit LCG as the oscillator package's noise
+/// generator (duplicated here to keep this package free of
+/// dependencies): same seed, same sequence, on every target.
+/// Seed 0 is remapped to a fixed non-zero constant, because 0
+/// is a fixed point of the LCG.
+pub struct Ditherer {
+  mut state : UInt32
+}
+
+///|
+/// Create a ditherer from a seed.
+pub fn Ditherer::new(seed : UInt32) -> Ditherer {
+  { state: if seed == 0U { 0x9E3779B9U } else { seed }, }
+}
+
+///|
+fn Ditherer::next_uniform(self : Ditherer) -> Double {
+  self.state = self.state * 1664525U + 1013904223U
+  self.state.to_double() / 4294967296.0
+}
+
+///|
+/// A triangular-PDF dither value in -1.0..1.0 (the difference
+/// of two independent uniform values), in units of one LSB of
+/// the target quantisation.
+fn Ditherer::next_tpdf(self : Ditherer) -> Double {
+  self.next_uniform() - self.next_uniform()
+}
+
+///|
+/// Quantise a unit sample to Int16 with TPDF dither applied
+/// first. Dither decorrelates the quantisation error from the
+/// signal at the cost of about one LSB of noise.
+pub fn Ditherer::quantize_int16(self : Ditherer, x : Double) -> Int32 {
+  double_to_int16(x + self.next_tpdf() / 32767.0)
+}
+
+///|
+/// Quantise a unit sample to Int32 with TPDF dither.
+pub fn Ditherer::quantize_int32(self : Ditherer, x : Double) -> Int32 {
+  double_to_int32(x + self.next_tpdf() / 2147483647.0)
+}

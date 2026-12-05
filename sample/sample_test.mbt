@@ -124,3 +124,62 @@ test "bench sample double_to_int16 block 4096" (b : @bench.T) {
     b.keep(out)
   })
 }
+
+///|
+test "ditherer is deterministic" {
+  let a = @sample.Ditherer::new(42U)
+  let b = @sample.Ditherer::new(42U)
+  for _ in 0..<100 {
+    @debug.assert_eq(a.quantize_int16(0.3), b.quantize_int16(0.3))
+  }
+  // Seed 0 is the remapped constant, so it matches that seed.
+  let z = @sample.Ditherer::new(0U)
+  let g = @sample.Ditherer::new(0x9E3779B9U)
+  for _ in 0..<16 {
+    @debug.assert_eq(z.quantize_int32(0.1), g.quantize_int32(0.1))
+  }
+  // A different seed gives a different dither sequence.
+  let c = @sample.Ditherer::new(43U)
+  let d = @sample.Ditherer::new(42U)
+  let mut differ = false
+  for _ in 0..<100 {
+    if c.quantize_int16(0.0) != d.quantize_int16(0.0) {
+      differ = true
+    }
+  }
+  assert_true(differ)
+}
+
+///|
+test "dithered quantisation of zero spans one lsb" {
+  let d = @sample.Ditherer::new(7U)
+  let seen : Array[Int32] = []
+  let mut sum = 0
+  for _ in 0..<4000 {
+    let v = d.quantize_int16(0.0)
+    assert_true(v >= -1 && v <= 1)
+    if !seen.contains(v) {
+      seen.push(v)
+    }
+    sum = sum + v
+  }
+  // TPDF dither reaches all three neighbouring codes and is
+  // unbiased: the mean stays within a small fraction of an LSB.
+  @debug.assert_eq(seen.length(), 3)
+  assert_true((sum.to_double() / 4000.0).abs() < 0.05)
+}
+
+///|
+test "dithered quantisation tracks the undithered value" {
+  let d = @sample.Ditherer::new(99U)
+  for _ in 0..<200 {
+    let v = d.quantize_int16(0.5)
+    assert_true(v == 16383 || v == 16384 || v == 16385)
+  }
+  let d32 = @sample.Ditherer::new(99U)
+  let centre = @sample.double_to_int32(0.25)
+  for _ in 0..<50 {
+    let v = d32.quantize_int32(0.25)
+    assert_true((v - centre).abs() <= 1)
+  }
+}
