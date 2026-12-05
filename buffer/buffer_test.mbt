@@ -355,6 +355,17 @@ test "fades shape the gain" {
   assert_true(ep.samples[0] == 0.0)
   assert_true(ep.samples[1] < ep.samples[2] && ep.samples[2] < ep.samples[3])
   assert_true(ep.samples[3] < 1.0)
+  // Interior values are sin((i/frames) * pi/2) exactly:
+  // sin(pi/8), sin(pi/4), sin(3pi/8) at frames 1..3 of 4.
+  assert_true(
+    ep.samples[1].is_close(0.3826834323650898, absolute_tolerance=1.0e-12),
+  )
+  assert_true(
+    ep.samples[2].is_close(0.7071067811865476, absolute_tolerance=1.0e-12),
+  )
+  assert_true(
+    ep.samples[3].is_close(0.9238795325112867, absolute_tolerance=1.0e-12),
+  )
   let epo = try
     buf.fade_out(frames=4, curve=@buffer.FadeCurve::EqualPower)
   catch {
@@ -364,6 +375,17 @@ test "fades shape the gain" {
   }
   assert_true(epo.samples[3] == 0.0)
   assert_true(epo.samples[0] < 1.0 && epo.samples[0] > 0.9)
+  // The fade-out mirrors the fade-in: sin(3pi/8), sin(pi/4),
+  // sin(pi/8) at frames 0..2 of 4.
+  assert_true(
+    epo.samples[0].is_close(0.9238795325112867, absolute_tolerance=1.0e-12),
+  )
+  assert_true(
+    epo.samples[1].is_close(0.7071067811865476, absolute_tolerance=1.0e-12),
+  )
+  assert_true(
+    epo.samples[2].is_close(0.3826834323650898, absolute_tolerance=1.0e-12),
+  )
   // Zero frames leaves the buffer unchanged; a fade longer
   // than the buffer clamps to the buffer length.
   let same = try buf.fade_in(frames=0, curve=@buffer.FadeCurve::Linear) catch {
