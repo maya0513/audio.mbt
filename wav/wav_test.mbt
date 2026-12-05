@@ -94,16 +94,24 @@ test "wav decode errors" {
   } noraise {
     _ => fail("expected NotWave")
   }
-  // Format tag 3 (float) at offset 20.
-  try @wav.decode(patched(good, 20, [b'\x03', b'\x00'])) catch {
-    @wav.WavError::UnsupportedFormat(f) => @debug.assert_eq(f, 3)
+  // Format tag 6 (A-law) at offset 20: still unsupported.
+  try @wav.decode(patched(good, 20, [b'\x06', b'\x00'])) catch {
+    @wav.WavError::UnsupportedFormat(f) => @debug.assert_eq(f, 6)
     _ => fail("wrong error")
   } noraise {
     _ => fail("expected UnsupportedFormat")
   }
-  // Bits per sample at offset 34.
-  try @wav.decode(patched(good, 34, [b'\x08', b'\x00'])) catch {
-    @wav.WavError::UnsupportedBits(b) => @debug.assert_eq(b, 8)
+  // Bits per sample at offset 34: 12-bit PCM is not supported.
+  try @wav.decode(patched(good, 34, [b'\x0C', b'\x00'])) catch {
+    @wav.WavError::UnsupportedBits(b) => @debug.assert_eq(b, 12)
+    _ => fail("wrong error")
+  } noraise {
+    _ => fail("expected UnsupportedBits")
+  }
+  // Format 3 with 16 bits is not the supported float layout.
+  let float_bad = patched(good, 20, [b'\x03', b'\x00'])
+  try @wav.decode(float_bad) catch {
+    @wav.WavError::UnsupportedBits(b) => @debug.assert_eq(b, 16)
     _ => fail("wrong error")
   } noraise {
     _ => fail("expected UnsupportedBits")
@@ -284,4 +292,268 @@ test "bench wav decode 4096 frames stereo" (b : @bench.T) {
       },
     )
   })
+}
+
+///|
+test "wav sample format roundtrips" {
+  let values = [0.0, 0.5, -0.5, 1.0, -1.0, 0.25]
+  let buf = try
+    @buffer.AudioBuffer::new(values, channels=1, sample_rate=48000)
+  catch {
+    _ => fail("unexpected")
+  } noraise {
+    v => v
+  }
+  // Pcm16 via encode_format is byte-identical to encode.
+  @debug.assert_eq(
+    @wav.encode_format(buf, format=@wav.SampleFormat::Pcm16),
+    @wav.encode(buf),
+  )
+  let cases : Array[(@wav.SampleFormat, Double)] = [
+    (@wav.SampleFormat::Pcm8, 0.01),
+    (@wav.SampleFormat::Pcm16, 1.0e-4),
+    (@wav.SampleFormat::Pcm24, 1.0e-6),
+    (@wav.SampleFormat::Pcm32, 1.0e-6),
+    (@wav.SampleFormat::Float32, 0.0),
+  ]
+  for (format, tol) in cases {
+    let bytes = @wav.encode_format(buf, format~)
+    let back = try @wav.decode(bytes) catch {
+      _ => fail("decode failed")
+    } noraise {
+      v => v
+    }
+    @debug.assert_eq(back.channels, 1)
+    @debug.assert_eq(back.sample_rate, 48000)
+    for i in 0..<values.length() {
+      assert_true(back.samples[i].is_close(values[i], absolute_tolerance=tol))
+    }
+  }
+  // Header fields of a float file: format tag 3, 32 bits.
+  let f32 = @wav.encode_format(buf, format=@wav.SampleFormat::Float32)
+  @debug.assert_eq(f32[20].to_int(), 3)
+  @debug.assert_eq(f32[34].to_int(), 32)
+  // 24-bit stereo keeps the channels apart.
+  let stereo = try
+    @buffer.AudioBuffer::new(
+      [1.0, -1.0, 0.5, -0.5],
+      channels=2,
+      sample_rate=44100,
+    )
+  catch {
+    _ => fail("unexpected")
+  } noraise {
+    v => v
+  }
+  let back = try
+    @wav.decode(@wav.encode_format(stereo, format=@wav.SampleFormat::Pcm24))
+  catch {
+    _ => fail("decode failed")
+  } noraise {
+    v => v
+  }
+  for i in 0..<4 {
+    assert_true(
+      back.samples[i].is_close(stereo.samples[i], absolute_tolerance=1.0e-6),
+    )
+  }
+}
+
+///|
+fn sample_metadata() -> @wav.SmplMetadata {
+  @wav.SmplMetadata::new(
+    manufacturer=0,
+    product=0,
+    sample_period=@wav.sample_period_for(48000),
+    midi_unity_note=69,
+    midi_pitch_fraction=0,
+    smpte_format=0,
+    smpte_offset=0,
+    sampler_data=0,
+    loops=[
+      @wav.SmplLoop::new(
+        cue_point_id=0,
+        loop_type=0,
+        start_frame=100,
+        end_frame=200,
+        fraction=0,
+        play_count=0,
+      ),
+      @wav.SmplLoop::new(
+        cue_point_id=1,
+        loop_type=1,
+        start_frame=300,
+        end_frame=400,
+        fraction=0,
+        play_count=5,
+      ),
+    ],
+  )
+}
+
+///|
+test "wav smpl roundtrip" {
+  @debug.assert_eq(@wav.sample_period_for(48000), 20833)
+  let buf = stereo_buffer()
+  let meta = sample_metadata()
+  let bytes = try @wav.encode_smpl(buf, meta) catch {
+    _ => fail("unexpected")
+  } noraise {
+    v => v
+  }
+  // The audio still decodes exactly as the plain encode.
+  let back = try @wav.decode(bytes) catch {
+    _ => fail("unexpected")
+  } noraise {
+    v => v
+  }
+  for i in 0..<buf.samples.length() {
+    assert_true(
+      back.samples[i].is_close(buf.samples[i], absolute_tolerance=1.0e-4),
+    )
+  }
+  // And the metadata comes back field for field.
+  let read = try @wav.decode_smpl(bytes) catch {
+    _ => fail("unexpected")
+  } noraise {
+    v => v
+  }
+  match read {
+    Some(m) => {
+      @debug.assert_eq(m.manufacturer, 0)
+      @debug.assert_eq(m.sample_period, 20833)
+      @debug.assert_eq(m.midi_unity_note, 69)
+      @debug.assert_eq(m.loops.length(), 2)
+      @debug.assert_eq(m.loops[0].start_frame, 100)
+      @debug.assert_eq(m.loops[0].end_frame, 200)
+      @debug.assert_eq(m.loops[1].cue_point_id, 1)
+      @debug.assert_eq(m.loops[1].loop_type, 1)
+      @debug.assert_eq(m.loops[1].play_count, 5)
+    }
+    None => fail("expected Some")
+  }
+  // A file without an smpl chunk decodes to None.
+  let plain = try @wav.decode_smpl(@wav.encode(buf)) catch {
+    _ => fail("unexpected")
+  } noraise {
+    v => v
+  }
+  @debug.assert_eq(plain is None, true)
+  // Sampler-data tail: declared length is preserved.
+  let with_tail = @wav.SmplMetadata::new(
+    manufacturer=1,
+    product=2,
+    sample_period=20833,
+    midi_unity_note=60,
+    midi_pitch_fraction=0,
+    smpte_format=0,
+    smpte_offset=0,
+    sampler_data=4,
+    loops=[],
+  )
+  let tail_bytes = try @wav.encode_smpl(buf, with_tail) catch {
+    _ => fail("unexpected")
+  } noraise {
+    v => v
+  }
+  let tail_read = try @wav.decode_smpl(tail_bytes) catch {
+    _ => fail("unexpected")
+  } noraise {
+    v => v
+  }
+  match tail_read {
+    Some(m) => {
+      @debug.assert_eq(m.sampler_data, 4)
+      @debug.assert_eq(m.manufacturer, 1)
+      @debug.assert_eq(m.loops.length(), 0)
+    }
+    None => fail("expected Some")
+  }
+  // Negative sampler data is rejected at encode time.
+  let bad = @wav.SmplMetadata::new(
+    manufacturer=0,
+    product=0,
+    sample_period=0,
+    midi_unity_note=0,
+    midi_pitch_fraction=0,
+    smpte_format=0,
+    smpte_offset=0,
+    sampler_data=-1,
+    loops=[],
+  )
+  try @wav.encode_smpl(buf, bad) catch {
+    @wav.WavError::InvalidDataSize(n) => @debug.assert_eq(n, -1)
+    _ => fail("wrong error")
+  } noraise {
+    _ => fail("expected InvalidDataSize")
+  }
+}
+
+///|
+test "wav smpl malformed" {
+  let buf = stereo_buffer()
+  let bytes = try @wav.encode_smpl(buf, sample_metadata()) catch {
+    _ => fail("unexpected")
+  } noraise {
+    v => v
+  }
+  // A hand-built file whose smpl chunk is shorter than the
+  // 36-byte fixed part. (The loop count field of a real file
+  // is patched separately below.)
+  let tiny : Array[Byte] = []
+  for ch in "RIFF" {
+    tiny.push(ch.to_int().to_byte())
+  }
+  tiny.push(b'\x20')
+  tiny.push(0)
+  tiny.push(0)
+  tiny.push(0)
+  for ch in "WAVE" {
+    tiny.push(ch.to_int().to_byte())
+  }
+  for ch in "smpl" {
+    tiny.push(ch.to_int().to_byte())
+  }
+  tiny.push(b'\x14')
+  tiny.push(0)
+  tiny.push(0)
+  tiny.push(0)
+  for _ in 0..<20 {
+    tiny.push(0)
+  }
+  try @wav.decode_smpl(Bytes::from_array(tiny[:])) catch {
+    @wav.WavError::TruncatedChunk(name~) => @debug.assert_eq(name, "smpl")
+    _ => fail("wrong error")
+  } noraise {
+    _ => fail("expected TruncatedChunk")
+  }
+  // The smpl chunk starts at offset 36 in encode_smpl output;
+  // the loop count field is at 36+8+28=72.
+  try
+    @wav.decode_smpl(patched(bytes, 72, [b'\xFF', b'\xFF', b'\x00', b'\x00']))
+  catch {
+    @wav.WavError::TruncatedChunk(name~) => @debug.assert_eq(name, "smpl")
+    _ => fail("wrong error")
+  } noraise {
+    _ => fail("expected TruncatedChunk")
+  }
+  // Header validation matches decode.
+  try @wav.decode_smpl(b"RIFF") catch {
+    @wav.WavError::TooShort(..) => ()
+    _ => fail("wrong error")
+  } noraise {
+    _ => fail("expected TooShort")
+  }
+  try @wav.decode_smpl(patched(bytes, 0, [b'X'])) catch {
+    @wav.WavError::NotRiff => ()
+    _ => fail("wrong error")
+  } noraise {
+    _ => fail("expected NotRiff")
+  }
+  try @wav.decode_smpl(patched(bytes, 8, [b'X'])) catch {
+    @wav.WavError::NotWave => ()
+    _ => fail("wrong error")
+  } noraise {
+    _ => fail("expected NotWave")
+  }
 }
