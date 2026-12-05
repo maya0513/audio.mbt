@@ -1,0 +1,9 @@
+import {
+  "moonbitlang/core/math",
+}
+
+import {
+  "moonbitlang/core/bench",
+  "moonbitlang/core/debug",
+  "moonbitlang/core/math",
+} for "test"

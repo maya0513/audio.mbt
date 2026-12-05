@@ -1,0 +1,16 @@
+// Generated using `moon info`, DON'T EDIT IT
+package "maya0513/audio/resample"
+
+// Values
+pub fn resample(Array[Double], from_rate~ : Int32, to_rate~ : Int32) -> Array[Double] raise ResampleError
+
+// Errors
+pub(all) suberror ResampleError {
+  InvalidRate(Int32)
+}
+
+// Types and methods
+
+// Type aliases
+
+// Traits
