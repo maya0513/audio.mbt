@@ -1,24 +1,26 @@
 ///|
 test "design validation" {
-  try @filter.lowpass_coeffs(1000.0, 0, 0.707) catch {
+  try @filter.lowpass_coeffs(cutoff=1000.0, sample_rate=0, q=0.707) catch {
     @filter.FilterError::InvalidSampleRate(r) => @debug.assert_eq(r, 0)
     _ => fail("wrong error")
   } noraise {
     _ => fail("expected InvalidSampleRate")
   }
-  try @filter.lowpass_coeffs(0.0, 48000, 0.707) catch {
+  try @filter.lowpass_coeffs(cutoff=0.0, sample_rate=48000, q=0.707) catch {
     @filter.FilterError::InvalidFrequency(f) => assert_true(f == 0.0)
     _ => fail("wrong error")
   } noraise {
     _ => fail("expected InvalidFrequency")
   }
-  try @filter.highpass_coeffs(24000.0, 48000, 0.707) catch {
+  try
+    @filter.highpass_coeffs(cutoff=24000.0, sample_rate=48000, q=0.707)
+  catch {
     @filter.FilterError::InvalidFrequency(f) => assert_true(f == 24000.0)
     _ => fail("wrong error")
   } noraise {
     _ => fail("expected InvalidFrequency")
   }
-  try @filter.highpass_coeffs(1000.0, 48000, 0.0) catch {
+  try @filter.highpass_coeffs(cutoff=1000.0, sample_rate=48000, q=0.0) catch {
     @filter.FilterError::InvalidQ(q) => assert_true(q == 0.0)
     _ => fail("wrong error")
   } noraise {
@@ -29,7 +31,11 @@ test "design validation" {
 ///|
 test "lowpass passes dc and blocks nyquist-ish" {
   let coeffs = try
-    @filter.lowpass_coeffs(1000.0, 48000, 0.7071067811865476)
+    @filter.lowpass_coeffs(
+      cutoff=1000.0,
+      sample_rate=48000,
+      q=0.7071067811865476,
+    )
   catch {
     _ => fail("unexpected")
   } noraise {
@@ -51,7 +57,11 @@ test "lowpass passes dc and blocks nyquist-ish" {
 ///|
 test "highpass blocks dc" {
   let coeffs = try
-    @filter.highpass_coeffs(1000.0, 48000, 0.7071067811865476)
+    @filter.highpass_coeffs(
+      cutoff=1000.0,
+      sample_rate=48000,
+      q=0.7071067811865476,
+    )
   catch {
     _ => fail("unexpected")
   } noraise {
@@ -65,7 +75,11 @@ test "highpass blocks dc" {
 ///|
 test "reset restores initial response" {
   let coeffs = try
-    @filter.lowpass_coeffs(500.0, 48000, 0.7071067811865476)
+    @filter.lowpass_coeffs(
+      cutoff=500.0,
+      sample_rate=48000,
+      q=0.7071067811865476,
+    )
   catch {
     _ => fail("unexpected")
   } noraise {
@@ -82,7 +96,11 @@ test "reset restores initial response" {
 ///|
 test "bench biquad process_block 4096" (b : @bench.T) {
   let coeffs = try
-    @filter.lowpass_coeffs(1000.0, 48000, 0.7071067811865476)
+    @filter.lowpass_coeffs(
+      cutoff=1000.0,
+      sample_rate=48000,
+      q=0.7071067811865476,
+    )
   catch {
     _ => fail("unexpected")
   } noraise {
@@ -97,7 +115,9 @@ test "bench biquad process_block 4096" (b : @bench.T) {
 test "lowpass and highpass coefficients exact values at q 1" {
   // Hand-computed from the RBJ formulae for f = 1000 Hz,
   // fs = 48000 Hz, Q = 1 (w0 = pi/24, alpha = sin(w0)/2).
-  let lp = try @filter.lowpass_coeffs(1000.0, 48000, 1.0) catch {
+  let lp = try
+    @filter.lowpass_coeffs(cutoff=1000.0, sample_rate=48000, q=1.0)
+  catch {
     _ => fail("unexpected")
   } noraise {
     v => v
@@ -117,7 +137,9 @@ test "lowpass and highpass coefficients exact values at q 1" {
   assert_true(
     lp.a2.is_close(0.8774704646235392, absolute_tolerance=0.000000000001),
   )
-  let hp = try @filter.highpass_coeffs(1000.0, 48000, 1.0) catch {
+  let hp = try
+    @filter.highpass_coeffs(cutoff=1000.0, sample_rate=48000, q=1.0)
+  catch {
     _ => fail("unexpected")
   } noraise {
     v => v

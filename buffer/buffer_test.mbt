@@ -1,6 +1,6 @@
 ///|
 fn buf(samples : Array[Double]) -> @buffer.AudioBuffer raise {
-  try @buffer.AudioBuffer::new(samples, 2, 48000) catch {
+  try @buffer.AudioBuffer::new(samples, channels=2, sample_rate=48000) catch {
     _ => fail("unexpected buffer error")
   } noraise {
     v => v
@@ -19,19 +19,21 @@ test "new and accessors" {
 
 ///|
 test "new validation" {
-  try @buffer.AudioBuffer::new([0.0], 0, 48000) catch {
+  try @buffer.AudioBuffer::new([0.0], channels=0, sample_rate=48000) catch {
     @buffer.BufferError::InvalidChannels(c) => @debug.assert_eq(c, 0)
     _ => fail("unexpected error kind")
   } noraise {
     _ => fail("expected InvalidChannels")
   }
-  try @buffer.AudioBuffer::new([0.0], 1, 0) catch {
+  try @buffer.AudioBuffer::new([0.0], channels=1, sample_rate=0) catch {
     @buffer.BufferError::InvalidSampleRate(r) => @debug.assert_eq(r, 0)
     _ => fail("unexpected error kind")
   } noraise {
     _ => fail("expected InvalidSampleRate")
   }
-  try @buffer.AudioBuffer::new([0.0, 0.0, 0.0], 2, 48000) catch {
+  try
+    @buffer.AudioBuffer::new([0.0, 0.0, 0.0], channels=2, sample_rate=48000)
+  catch {
     @buffer.BufferError::LengthNotMultiple(length~, channels~) => {
       @debug.assert_eq(length, 3)
       @debug.assert_eq(channels, 2)
@@ -44,7 +46,9 @@ test "new validation" {
 
 ///|
 test "silence" {
-  let b = try @buffer.AudioBuffer::silence(2, 3, 44100) catch {
+  let b = try
+    @buffer.AudioBuffer::silence(channels=2, frames=3, sample_rate=44100)
+  catch {
     _ => fail("unexpected")
   } noraise {
     v => v
@@ -52,13 +56,17 @@ test "silence" {
   @debug.assert_eq(b.frames(), 3)
   assert_true(b.peak() == 0.0)
   assert_true(b.rms() == 0.0)
-  try @buffer.AudioBuffer::silence(2, -1, 44100) catch {
+  try
+    @buffer.AudioBuffer::silence(channels=2, frames=-1, sample_rate=44100)
+  catch {
     @buffer.BufferError::InvalidFrames(frames) => @debug.assert_eq(frames, -1)
     _ => fail("unexpected error kind")
   } noraise {
     _ => fail("expected InvalidFrames")
   }
-  try @buffer.AudioBuffer::silence(0, 3, 44100) catch {
+  try
+    @buffer.AudioBuffer::silence(channels=0, frames=3, sample_rate=44100)
+  catch {
     @buffer.BufferError::InvalidChannels(c) => @debug.assert_eq(c, 0)
     _ => fail("unexpected error kind")
   } noraise {
@@ -101,19 +109,21 @@ test "channel extraction" {
 
 ///|
 test "from_planar roundtrip" {
-  let b = try @buffer.from_planar([[0.0, -0.5], [0.5, 1.0]], 48000) catch {
+  let b = try
+    @buffer.from_planar([[0.0, -0.5], [0.5, 1.0]], sample_rate=48000)
+  catch {
     _ => fail("unexpected")
   } noraise {
     v => v
   }
   @debug.assert_eq(b.samples, [0.0, 0.5, -0.5, 1.0])
-  try @buffer.from_planar([], 48000) catch {
+  try @buffer.from_planar([], sample_rate=48000) catch {
     @buffer.BufferError::InvalidChannels(c) => @debug.assert_eq(c, 0)
     _ => fail("unexpected error kind")
   } noraise {
     _ => fail("expected InvalidChannels")
   }
-  try @buffer.from_planar([[0.0, 1.0], [0.5]], 48000) catch {
+  try @buffer.from_planar([[0.0, 1.0], [0.5]], sample_rate=48000) catch {
     @buffer.BufferError::FrameMismatch(expected~, actual~) => {
       @debug.assert_eq(expected, 2)
       @debug.assert_eq(actual, 1)
@@ -131,14 +141,20 @@ test "gain clip peak rms" {
   @debug.assert_eq(b.clipped().samples, [0.5, -1.0, 0.25, 0.0])
   assert_true(b.peak() == 2.0)
   let mono = try
-    @buffer.AudioBuffer::new([1.0, -1.0, 1.0, -1.0], 1, 48000)
+    @buffer.AudioBuffer::new(
+      [1.0, -1.0, 1.0, -1.0],
+      channels=1,
+      sample_rate=48000,
+    )
   catch {
     _ => fail("unexpected")
   } noraise {
     v => v
   }
   assert_true(mono.rms() == 1.0)
-  let empty = try @buffer.AudioBuffer::new([], 1, 48000) catch {
+  let empty = try
+    @buffer.AudioBuffer::new([], channels=1, sample_rate=48000)
+  catch {
     _ => fail("unexpected")
   } noraise {
     v => v
@@ -157,7 +173,9 @@ test "mix" {
     v => v
   }
   @debug.assert_eq(m.samples, [0.5, 0.0, 0.0, 1.0])
-  let mono = try @buffer.AudioBuffer::new([0.0, 0.0], 1, 48000) catch {
+  let mono = try
+    @buffer.AudioBuffer::new([0.0, 0.0], channels=1, sample_rate=48000)
+  catch {
     _ => fail("unexpected")
   } noraise {
     v => v
@@ -171,7 +189,9 @@ test "mix" {
   } noraise {
     _ => fail("expected ChannelMismatch")
   }
-  let short = try @buffer.AudioBuffer::new([0.0, 0.0], 2, 48000) catch {
+  let short = try
+    @buffer.AudioBuffer::new([0.0, 0.0], channels=2, sample_rate=48000)
+  catch {
     _ => fail("unexpected")
   } noraise {
     v => v
@@ -186,7 +206,11 @@ test "mix" {
     _ => fail("expected FrameMismatch")
   }
   let other_rate = try
-    @buffer.AudioBuffer::new([0.0, 0.0, 0.0, 0.0], 2, 44100)
+    @buffer.AudioBuffer::new(
+      [0.0, 0.0, 0.0, 0.0],
+      channels=2,
+      sample_rate=44100,
+    )
   catch {
     _ => fail("unexpected")
   } noraise {
@@ -205,7 +229,9 @@ test "mix" {
 
 ///|
 test "silence with zero frames is a valid empty buffer" {
-  let b = try @buffer.AudioBuffer::silence(2, 0, 44100) catch {
+  let b = try
+    @buffer.AudioBuffer::silence(channels=2, frames=0, sample_rate=44100)
+  catch {
     _ => fail("unexpected")
   } noraise {
     v => v
@@ -243,7 +269,7 @@ test "bench buffer from_planar 2x2048" (b : @bench.T) {
   let planar = [Array::make(2048, 0.25), Array::make(2048, -0.25)]
   b.bench(fn() {
     b.keep(
-      try @buffer.from_planar(planar, 48000) catch {
+      try @buffer.from_planar(planar, sample_rate=48000) catch {
         _ => a
       } noraise {
         v => v

@@ -43,8 +43,8 @@ pub struct Oscillator {
 /// frequency or a non-positive sample rate.
 pub fn Oscillator::new(
   waveform : Waveform,
-  frequency : Double,
-  sample_rate : Int32,
+  frequency~ : Double,
+  sample_rate~ : Int32,
 ) -> Oscillator raise OscillatorError {
   if frequency < 0.0 {
     raise OscillatorError::InvalidFrequency(frequency)

@@ -29,7 +29,7 @@ pub struct Oscillator {
   sample_rate : Int32
   mut phase : Double
 }
-pub fn Oscillator::new(Waveform, Double, Int32) -> Self raise OscillatorError
+pub fn Oscillator::new(Waveform, frequency~ : Double, sample_rate~ : Int32) -> Self raise OscillatorError
 pub fn Oscillator::next_sample(Self) -> Double
 pub fn Oscillator::phase(Self) -> Double
 pub fn Oscillator::phase_increment(Self) -> Double

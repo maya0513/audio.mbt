@@ -74,7 +74,7 @@ Conditional areas, if they are ever added:
 ## Example
 
 ```moonbit
-let osc = @oscillator.Oscillator::new(@oscillator.Waveform::Sine, 440.0, 48000)
+let osc = @oscillator.Oscillator::new(@oscillator.Waveform::Sine, frequency=440.0, sample_rate=48000)
 let samples = osc.render(4800) // 0.1 s of A4
 ```
 

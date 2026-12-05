@@ -38,12 +38,12 @@ fn check_design(
 ///|
 /// RBJ Audio EQ Cookbook low-pass biquad coefficients.
 pub fn lowpass_coeffs(
-  frequency : Double,
-  sample_rate : Int32,
-  q : Double,
+  cutoff~ : Double,
+  sample_rate~ : Int32,
+  q~ : Double,
 ) -> BiquadCoeffs raise FilterError {
-  check_design(frequency, sample_rate, q)
-  let w0 = 2.0 * @math.PI * frequency / sample_rate.to_double()
+  check_design(cutoff, sample_rate, q)
+  let w0 = 2.0 * @math.PI * cutoff / sample_rate.to_double()
   let alpha = @math.sin(w0) / (2.0 * q)
   let cos_w0 = @math.cos(w0)
   let a0 = 1.0 + alpha
@@ -59,12 +59,12 @@ pub fn lowpass_coeffs(
 ///|
 /// RBJ Audio EQ Cookbook high-pass biquad coefficients.
 pub fn highpass_coeffs(
-  frequency : Double,
-  sample_rate : Int32,
-  q : Double,
+  cutoff~ : Double,
+  sample_rate~ : Int32,
+  q~ : Double,
 ) -> BiquadCoeffs raise FilterError {
-  check_design(frequency, sample_rate, q)
-  let w0 = 2.0 * @math.PI * frequency / sample_rate.to_double()
+  check_design(cutoff, sample_rate, q)
+  let w0 = 2.0 * @math.PI * cutoff / sample_rate.to_double()
   let alpha = @math.sin(w0) / (2.0 * q)
   let cos_w0 = @math.cos(w0)
   let a0 = 1.0 + alpha

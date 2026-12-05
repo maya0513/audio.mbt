@@ -6,9 +6,9 @@ import {
 }
 
 // Values
-pub fn highpass_coeffs(Double, Int32, Double) -> BiquadCoeffs raise FilterError
+pub fn highpass_coeffs(cutoff~ : Double, sample_rate~ : Int32, q~ : Double) -> BiquadCoeffs raise FilterError
 
-pub fn lowpass_coeffs(Double, Int32, Double) -> BiquadCoeffs raise FilterError
+pub fn lowpass_coeffs(cutoff~ : Double, sample_rate~ : Int32, q~ : Double) -> BiquadCoeffs raise FilterError
 
 // Errors
 pub(all) suberror FilterError {

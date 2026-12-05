@@ -10,7 +10,7 @@ pub fn apply_window(Array[Double], WindowKind) -> Array[Double] raise WindowErro
 
 pub fn make_window(WindowKind, Int32) -> Array[Double] raise WindowError
 
-pub fn window_value(WindowKind, Int32, Int32) -> Double raise WindowError
+pub fn window_value(WindowKind, length~ : Int32, index~ : Int32) -> Double raise WindowError
 
 // Errors
 pub(all) suberror WindowError {

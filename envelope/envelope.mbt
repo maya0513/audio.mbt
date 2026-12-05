@@ -30,10 +30,10 @@ pub(all) struct Adsr {
 ///|
 /// Validate ADSR parameters.
 pub fn Adsr::new(
-  attack_samples : Int32,
-  decay_samples : Int32,
-  sustain_level : Double,
-  release_samples : Int32,
+  attack_samples~ : Int32,
+  decay_samples~ : Int32,
+  sustain_level~ : Double,
+  release_samples~ : Int32,
 ) -> Adsr raise EnvelopeError {
   if attack_samples < 0 {
     raise EnvelopeError::NegativeSamples(name="attack", value=attack_samples)

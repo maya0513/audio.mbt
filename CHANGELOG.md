@@ -4,6 +4,25 @@ All notable changes to `maya0513/audio` are recorded here.
 The format follows Keep a Changelog, and the project uses
 semantic versioning.
 
+## [Unreleased]
+
+### Changed
+
+- Breaking: same-type constructor and design-function
+  arguments are now labeled. `AudioBuffer::new` (`channels~`,
+  `sample_rate~`), `AudioBuffer::silence` (`channels~`,
+  `frames~`, `sample_rate~`), `from_planar` (`sample_rate~`),
+  `Adsr::new` (`attack_samples~`, `decay_samples~`,
+  `sustain_level~`, `release_samples~`), `lowpass_coeffs` /
+  `highpass_coeffs` (`cutoff~`, `sample_rate~`, `q~`; the
+  first parameter was previously named `frequency`),
+  `Oscillator::new` (`frequency~`, `sample_rate~`) and
+  `window_value` (`length~`, `index~`).
+- Breaking: `AudioBuffer` is now a `pub struct` with
+  read-only fields instead of `pub(all)`, so the invariants
+  validated by `AudioBuffer::new` cannot be bypassed by field
+  mutation.
+
 ## [0.1.0] - 2026-12-05
 
 First complete local version. Not published.

@@ -21,8 +21,8 @@ pub(all) enum WindowKind {
 /// outside `0..<length`.
 pub fn window_value(
   kind : WindowKind,
-  length : Int32,
-  index : Int32,
+  length~ : Int32,
+  index~ : Int32,
 ) -> Double raise WindowError {
   if length <= 0 {
     raise WindowError::InvalidLength(length)
@@ -53,7 +53,7 @@ pub fn make_window(
   }
   let out : Array[Double] = []
   for i in 0..<length {
-    out.push(window_value(kind, length, i))
+    out.push(window_value(kind, length~, index=i))
   }
   out
 }

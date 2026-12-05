@@ -168,5 +168,5 @@ pub fn decode(data : Bytes) -> @buffer.AudioBuffer raise {
   for i in 0..<count {
     samples[i] = @sample.int16_to_double(read_i16le(data, data_offset + i * 2))
   }
-  @buffer.AudioBuffer::new(samples, channels, sample_rate)
+  @buffer.AudioBuffer::new(samples, channels~, sample_rate~)
 }

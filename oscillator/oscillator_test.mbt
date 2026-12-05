@@ -42,14 +42,24 @@ test "waveform_value" {
 ///|
 test "oscillator construction validation" {
   try
-    @oscillator.Oscillator::new(@oscillator.Waveform::Sine, -1.0, 48000)
+    @oscillator.Oscillator::new(
+      @oscillator.Waveform::Sine,
+      frequency=-1.0,
+      sample_rate=48000,
+    )
   catch {
     @oscillator.OscillatorError::InvalidFrequency(f) => assert_true(f == -1.0)
     _ => fail("wrong error")
   } noraise {
     _ => fail("expected InvalidFrequency")
   }
-  try @oscillator.Oscillator::new(@oscillator.Waveform::Sine, 440.0, 0) catch {
+  try
+    @oscillator.Oscillator::new(
+      @oscillator.Waveform::Sine,
+      frequency=440.0,
+      sample_rate=0,
+    )
+  catch {
     @oscillator.OscillatorError::InvalidSampleRate(r) => @debug.assert_eq(r, 0)
     _ => fail("wrong error")
   } noraise {
@@ -60,7 +70,11 @@ test "oscillator construction validation" {
 ///|
 test "oscillator renders a cycle" {
   let osc = try
-    @oscillator.Oscillator::new(@oscillator.Waveform::Sawtooth, 12000.0, 48000)
+    @oscillator.Oscillator::new(
+      @oscillator.Waveform::Sawtooth,
+      frequency=12000.0,
+      sample_rate=48000,
+    )
   catch {
     _ => fail("unexpected")
   } noraise {
@@ -77,7 +91,11 @@ test "oscillator renders a cycle" {
 ///|
 test "render with a non-positive count is empty and keeps the phase" {
   let osc = try
-    @oscillator.Oscillator::new(@oscillator.Waveform::Sine, 440.0, 48000)
+    @oscillator.Oscillator::new(
+      @oscillator.Waveform::Sine,
+      frequency=440.0,
+      sample_rate=48000,
+    )
   catch {
     _ => fail("unexpected")
   } noraise {
@@ -109,7 +127,11 @@ test "noise is deterministic and bounded" {
 ///|
 test "bench oscillator sine render 4096" (b : @bench.T) {
   let osc = try
-    @oscillator.Oscillator::new(@oscillator.Waveform::Sine, 440.0, 48000)
+    @oscillator.Oscillator::new(
+      @oscillator.Waveform::Sine,
+      frequency=440.0,
+      sample_rate=48000,
+    )
   catch {
     _ => fail("unexpected")
   } noraise {

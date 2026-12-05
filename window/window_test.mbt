@@ -31,13 +31,13 @@ test "window values" {
 
 ///|
 test "window errors" {
-  try @window.window_value(@window.WindowKind::Hann, 0, 0) catch {
+  try @window.window_value(@window.WindowKind::Hann, length=0, index=0) catch {
     @window.WindowError::InvalidLength(n) => @debug.assert_eq(n, 0)
     _ => fail("wrong error")
   } noraise {
     _ => fail("expected InvalidLength")
   }
-  try @window.window_value(@window.WindowKind::Hann, 4, 4) catch {
+  try @window.window_value(@window.WindowKind::Hann, length=4, index=4) catch {
     @window.WindowError::IndexOutOfRange(index~, length~) => {
       @debug.assert_eq(index, 4)
       @debug.assert_eq(length, 4)
@@ -46,7 +46,7 @@ test "window errors" {
   } noraise {
     _ => fail("expected IndexOutOfRange")
   }
-  try @window.window_value(@window.WindowKind::Hann, 4, -1) catch {
+  try @window.window_value(@window.WindowKind::Hann, length=4, index=-1) catch {
     @window.WindowError::IndexOutOfRange(index~, ..) =>
       @debug.assert_eq(index, -1)
     _ => fail("wrong error")

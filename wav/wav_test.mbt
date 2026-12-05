@@ -1,6 +1,10 @@
 ///|
 fn stereo_buffer() -> @buffer.AudioBuffer raise {
-  @buffer.AudioBuffer::new([0.0, 0.5, -1.0, 0.25, 1.0, -0.5], 2, 44100)
+  @buffer.AudioBuffer::new(
+    [0.0, 0.5, -1.0, 0.25, 1.0, -0.5],
+    channels=2,
+    sample_rate=44100,
+  )
 }
 
 ///|
@@ -44,7 +48,9 @@ test "wav roundtrip preserves format and quantized samples" {
 
 ///|
 test "wav roundtrip empty buffer" {
-  let buf = try @buffer.AudioBuffer::new([], 1, 48000) catch {
+  let buf = try
+    @buffer.AudioBuffer::new([], channels=1, sample_rate=48000)
+  catch {
     _ => fail("unexpected")
   } noraise {
     v => v
@@ -155,7 +161,9 @@ test "wav decode missing chunks" {
 test "wav decode skips unknown chunks and fmt extensions" {
   // Insert an odd-sized LIST chunk (3 payload bytes + 1 pad byte)
   // between fmt and data, by hand.
-  let buf = try @buffer.AudioBuffer::new([0.5], 1, 22050) catch {
+  let buf = try
+    @buffer.AudioBuffer::new([0.5], channels=1, sample_rate=22050)
+  catch {
     _ => fail("unexpected")
   } noraise {
     v => v
@@ -217,7 +225,9 @@ test "wav decode truncated chunk names" {
     _ => fail("expected TruncatedChunk for huge data")
   }
   // An unknown chunk claiming more than the file holds.
-  let buf = try @buffer.AudioBuffer::new([0.5], 1, 22050) catch {
+  let buf = try
+    @buffer.AudioBuffer::new([0.5], channels=1, sample_rate=22050)
+  catch {
     _ => fail("unexpected")
   } noraise {
     v => v
@@ -245,7 +255,9 @@ test "wav decode truncated chunk names" {
 
 ///|
 test "bench wav encode 4096 frames stereo" (b : @bench.T) {
-  let buffer = try @buffer.AudioBuffer::silence(4096, 2, 48000) catch {
+  let buffer = try
+    @buffer.AudioBuffer::silence(frames=4096, channels=2, sample_rate=48000)
+  catch {
     _ => fail("unexpected")
   } noraise {
     v => v
@@ -255,7 +267,9 @@ test "bench wav encode 4096 frames stereo" (b : @bench.T) {
 
 ///|
 test "bench wav decode 4096 frames stereo" (b : @bench.T) {
-  let buffer = try @buffer.AudioBuffer::silence(4096, 2, 48000) catch {
+  let buffer = try
+    @buffer.AudioBuffer::silence(frames=4096, channels=2, sample_rate=48000)
+  catch {
     _ => fail("unexpected")
   } noraise {
     v => v

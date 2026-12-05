@@ -2,7 +2,7 @@
 package "maya0513/audio/buffer"
 
 // Values
-pub fn from_planar(Array[Array[Double]], Int32) -> AudioBuffer raise BufferError
+pub fn from_planar(Array[Array[Double]], sample_rate~ : Int32) -> AudioBuffer raise BufferError
 
 // Errors
 pub(all) suberror BufferError {
@@ -17,7 +17,7 @@ pub(all) suberror BufferError {
 }
 
 // Types and methods
-pub(all) struct AudioBuffer {
+pub struct AudioBuffer {
   samples : Array[Double]
   channels : Int32
   sample_rate : Int32
@@ -28,10 +28,10 @@ pub fn AudioBuffer::clipped(Self) -> Self
 pub fn AudioBuffer::duration_seconds(Self) -> Double
 pub fn AudioBuffer::frames(Self) -> Int32
 pub fn AudioBuffer::mix(Self, Self) -> Self raise BufferError
-pub fn AudioBuffer::new(Array[Double], Int32, Int32) -> Self raise BufferError
+pub fn AudioBuffer::new(Array[Double], channels~ : Int32, sample_rate~ : Int32) -> Self raise BufferError
 pub fn AudioBuffer::peak(Self) -> Double
 pub fn AudioBuffer::rms(Self) -> Double
-pub fn AudioBuffer::silence(Int32, Int32, Int32) -> Self raise BufferError
+pub fn AudioBuffer::silence(channels~ : Int32, frames~ : Int32, sample_rate~ : Int32) -> Self raise BufferError
 
 // Type aliases
 

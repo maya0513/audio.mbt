@@ -1,11 +1,23 @@
 ///|
 fn params() -> @envelope.Adsr raise {
-  @envelope.Adsr::new(4, 2, 0.5, 2)
+  @envelope.Adsr::new(
+    attack_samples=4,
+    decay_samples=2,
+    sustain_level=0.5,
+    release_samples=2,
+  )
 }
 
 ///|
 test "adsr validation" {
-  try @envelope.Adsr::new(-1, 0, 0.5, 0) catch {
+  try
+    @envelope.Adsr::new(
+      attack_samples=-1,
+      decay_samples=0,
+      sustain_level=0.5,
+      release_samples=0,
+    )
+  catch {
     @envelope.EnvelopeError::NegativeSamples(name~, value~) => {
       assert_true(name == "attack")
       @debug.assert_eq(value, -1)
@@ -14,27 +26,55 @@ test "adsr validation" {
   } noraise {
     _ => fail("expected NegativeSamples")
   }
-  try @envelope.Adsr::new(0, -1, 0.5, 0) catch {
+  try
+    @envelope.Adsr::new(
+      attack_samples=0,
+      decay_samples=-1,
+      sustain_level=0.5,
+      release_samples=0,
+    )
+  catch {
     @envelope.EnvelopeError::NegativeSamples(name~, ..) =>
       assert_true(name == "decay")
     _ => fail("wrong error")
   } noraise {
     _ => fail("expected NegativeSamples")
   }
-  try @envelope.Adsr::new(0, 0, 0.5, -1) catch {
+  try
+    @envelope.Adsr::new(
+      attack_samples=0,
+      decay_samples=0,
+      sustain_level=0.5,
+      release_samples=-1,
+    )
+  catch {
     @envelope.EnvelopeError::NegativeSamples(name~, ..) =>
       assert_true(name == "release")
     _ => fail("wrong error")
   } noraise {
     _ => fail("expected NegativeSamples")
   }
-  try @envelope.Adsr::new(0, 0, 1.5, 0) catch {
+  try
+    @envelope.Adsr::new(
+      attack_samples=0,
+      decay_samples=0,
+      sustain_level=1.5,
+      release_samples=0,
+    )
+  catch {
     @envelope.EnvelopeError::InvalidSustain(v) => assert_true(v == 1.5)
     _ => fail("wrong error")
   } noraise {
     _ => fail("expected InvalidSustain")
   }
-  try @envelope.Adsr::new(0, 0, -0.5, 0) catch {
+  try
+    @envelope.Adsr::new(
+      attack_samples=0,
+      decay_samples=0,
+      sustain_level=-0.5,
+      release_samples=0,
+    )
+  catch {
     @envelope.EnvelopeError::InvalidSustain(v) => assert_true(v == -0.5)
     _ => fail("wrong error")
   } noraise {
@@ -71,7 +111,14 @@ test "envelope full cycle" {
 
 ///|
 test "envelope zero length stages" {
-  let p = try @envelope.Adsr::new(0, 0, 0.25, 0) catch {
+  let p = try
+    @envelope.Adsr::new(
+      attack_samples=0,
+      decay_samples=0,
+      sustain_level=0.25,
+      release_samples=0,
+    )
+  catch {
     _ => fail("unexpected")
   } noraise {
     v => v
@@ -99,13 +146,27 @@ test "envelope retrigger" {
 
 ///|
 test "sustain level boundaries 0 and 1 are accepted" {
-  let hi = try @envelope.Adsr::new(0, 0, 1.0, 0) catch {
+  let hi = try
+    @envelope.Adsr::new(
+      attack_samples=0,
+      decay_samples=0,
+      sustain_level=1.0,
+      release_samples=0,
+    )
+  catch {
     _ => fail("unexpected")
   } noraise {
     v => v
   }
   assert_true(hi.sustain_level == 1.0)
-  let lo = try @envelope.Adsr::new(0, 0, 0.0, 0) catch {
+  let lo = try
+    @envelope.Adsr::new(
+      attack_samples=0,
+      decay_samples=0,
+      sustain_level=0.0,
+      release_samples=0,
+    )
+  catch {
     _ => fail("unexpected")
   } noraise {
     v => v
@@ -115,7 +176,14 @@ test "sustain level boundaries 0 and 1 are accepted" {
 
 ///|
 test "release ramp descends linearly from the release level" {
-  let p = try @envelope.Adsr::new(0, 0, 0.8, 4) catch {
+  let p = try
+    @envelope.Adsr::new(
+      attack_samples=0,
+      decay_samples=0,
+      sustain_level=0.8,
+      release_samples=4,
+    )
+  catch {
     _ => fail("unexpected")
   } noraise {
     v => v
@@ -135,7 +203,14 @@ test "release ramp descends linearly from the release level" {
 
 ///|
 test "bench envelope attack+decay 4096 steps" (b : @bench.T) {
-  let params = try @envelope.Adsr::new(2048, 2048, 0.5, 2048) catch {
+  let params = try
+    @envelope.Adsr::new(
+      attack_samples=2048,
+      decay_samples=2048,
+      sustain_level=0.5,
+      release_samples=2048,
+    )
+  catch {
     _ => fail("unexpected")
   } noraise {
     v => v

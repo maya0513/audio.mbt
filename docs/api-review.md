@@ -35,3 +35,20 @@ below with its reason. No semantics changed anywhere else.
   music library's midi package, below).
 - Every public item carries a docstring; the generated
   `pkg.generated.mbti` files were read in full for this review.
+
+## Update 2026-12-05 (API shape pass)
+
+A later pass reversed two positions recorded above:
+
+- `AudioBuffer` is no longer `pub(all)`: it is now a
+  `pub struct` with read-only fields, because its constructor
+  validates invariants (positive channel count and sample
+  rate, a whole number of frames) that free field mutation
+  could bypass. `Adsr`, `BiquadCoeffs` and `Complex` remain
+  `pub(all)`; they carry no cross-field invariants.
+- Same-type argument clusters in constructors and design
+  functions are now labeled arguments: `AudioBuffer::new`,
+  `AudioBuffer::silence`, `from_planar`, `Adsr::new`,
+  `lowpass_coeffs` / `highpass_coeffs` (whose first parameter
+  is renamed `frequency` -> `cutoff`), `Oscillator::new` and
+  `window_value`.

@@ -20,7 +20,7 @@ pub(all) struct Adsr {
   sustain_level : Double
   release_samples : Int32
 }
-pub fn Adsr::new(Int32, Int32, Double, Int32) -> Self raise EnvelopeError
+pub fn Adsr::new(attack_samples~ : Int32, decay_samples~ : Int32, sustain_level~ : Double, release_samples~ : Int32) -> Self raise EnvelopeError
 
 #derive(Eq, @debug.Debug)
 pub(all) enum AdsrStage {

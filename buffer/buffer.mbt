@@ -14,7 +14,7 @@ pub(all) suberror BufferError {
 ///|
 /// An in-memory interleaved audio buffer. Samples are laid out
 /// frame-major: frame f, channel c lives at `samples[f * channels + c]`.
-pub(all) struct AudioBuffer {
+pub struct AudioBuffer {
   samples : Array[Double]
   channels : Int32
   sample_rate : Int32
@@ -26,8 +26,8 @@ pub(all) struct AudioBuffer {
 /// sample count is not a whole number of frames.
 pub fn AudioBuffer::new(
   samples : Array[Double],
-  channels : Int32,
-  sample_rate : Int32,
+  channels~ : Int32,
+  sample_rate~ : Int32,
 ) -> AudioBuffer raise BufferError {
   if channels <= 0 {
     raise BufferError::InvalidChannels(channels)
@@ -44,14 +44,14 @@ pub fn AudioBuffer::new(
 ///|
 /// A buffer of silence with the given format and frame count.
 pub fn AudioBuffer::silence(
-  channels : Int32,
-  frames : Int32,
-  sample_rate : Int32,
+  channels~ : Int32,
+  frames~ : Int32,
+  sample_rate~ : Int32,
 ) -> AudioBuffer raise BufferError {
   if frames < 0 {
     raise BufferError::InvalidFrames(frames)
   }
-  AudioBuffer::new(Array::make(frames * channels, 0.0), channels, sample_rate)
+  AudioBuffer::new(Array::make(frames * channels, 0.0), channels~, sample_rate~)
 }
 
 ///|
@@ -87,25 +87,25 @@ pub fn AudioBuffer::channel(
 /// Build an interleaved buffer from planar per-channel arrays.
 /// All channels must have the same length.
 pub fn from_planar(
-  channels_data : Array[Array[Double]],
-  sample_rate : Int32,
+  planar : Array[Array[Double]],
+  sample_rate~ : Int32,
 ) -> AudioBuffer raise BufferError {
-  if channels_data.is_empty() {
+  if planar.is_empty() {
     raise BufferError::InvalidChannels(0)
   }
-  let frames = channels_data[0].length()
-  for ch in channels_data {
+  let frames = planar[0].length()
+  for ch in planar {
     if ch.length() != frames {
       raise BufferError::FrameMismatch(expected=frames, actual=ch.length())
     }
   }
   let out : Array[Double] = []
   for f in 0..<frames {
-    for ch in channels_data {
+    for ch in planar {
       out.push(ch[f])
     }
   }
-  AudioBuffer::new(out, channels_data.length(), sample_rate)
+  AudioBuffer::new(out, channels=planar.length(), sample_rate~)
 }
 
 ///|
