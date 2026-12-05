@@ -167,6 +167,47 @@ test "fir design errors" {
   } noraise {
     _ => fail("expected InvalidTaps")
   }
+  // The negative side of each boundary (the zero cases are
+  // covered above).
+  try
+    @fir.design_lowpass(
+      taps=-5,
+      cutoff=1000.0,
+      sample_rate=48000,
+      kind=@window.WindowKind::Hann,
+    )
+  catch {
+    @fir.FirError::InvalidTaps(t) => @debug.assert_eq(t, -5)
+    _ => fail("wrong error")
+  } noraise {
+    _ => fail("expected InvalidTaps")
+  }
+  try
+    @fir.design_lowpass(
+      taps=101,
+      cutoff=1000.0,
+      sample_rate=-48000,
+      kind=@window.WindowKind::Hann,
+    )
+  catch {
+    @fir.FirError::InvalidSampleRate(r) => @debug.assert_eq(r, -48000)
+    _ => fail("wrong error")
+  } noraise {
+    _ => fail("expected InvalidSampleRate")
+  }
+  try
+    @fir.design_lowpass(
+      taps=101,
+      cutoff=-100.0,
+      sample_rate=48000,
+      kind=@window.WindowKind::Hann,
+    )
+  catch {
+    @fir.FirError::InvalidCutoff(f) => assert_true(f == -100.0)
+    _ => fail("wrong error")
+  } noraise {
+    _ => fail("expected InvalidCutoff")
+  }
 }
 
 ///|
