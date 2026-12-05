@@ -660,3 +660,48 @@ test "reverse flips frame order" {
   @debug.assert_eq(stereo.reverse().samples, [5.0, 6.0, 3.0, 4.0, 1.0, 2.0])
   @debug.assert_eq(stereo.reverse().reverse().samples, stereo.samples)
 }
+
+///|
+test "bench buffer crossfade 2x4096 frames" (b : @bench.T) {
+  let a = buf(Array::make(8192, 0.25))
+  let c = buf(Array::make(8192, 0.125))
+  b.bench(fn() {
+    b.keep(
+      try
+        a.crossfade(c, frames=1024, curve=@buffer.FadeCurve::EqualPower)
+      catch {
+        _ => a
+      } noraise {
+        v => v
+      },
+    )
+  })
+}
+
+///|
+test "bench buffer mid_side 4096 frames" (b : @bench.T) {
+  let a = buf(Array::make(8192, 0.25))
+  b.bench(fn() {
+    b.keep(
+      try a.mid_side() catch {
+        _ => (a, a)
+      } noraise {
+        v => v
+      },
+    )
+  })
+}
+
+///|
+test "bench buffer normalize 4096" (b : @bench.T) {
+  let a = buf(Array::make(4096, 0.25))
+  b.bench(fn() {
+    b.keep(
+      try a.normalize(target_peak=1.0) catch {
+        _ => a
+      } noraise {
+        v => v
+      },
+    )
+  })
+}

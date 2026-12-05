@@ -609,3 +609,45 @@ test "wav smpl truncated chunk names" {
     _ => fail("expected TruncatedChunk")
   }
 }
+
+///|
+test "bench wav decode float32 4096 frames stereo" (b : @bench.T) {
+  let buffer = try
+    @buffer.AudioBuffer::silence(frames=4096, channels=2, sample_rate=48000)
+  catch {
+    _ => fail("unexpected")
+  } noraise {
+    v => v
+  }
+  let bytes = @wav.encode_format(buffer, format=@wav.SampleFormat::Float32)
+  b.bench(fn() {
+    b.keep(
+      try @wav.decode(bytes) catch {
+        _ => buffer
+      } noraise {
+        v => v
+      },
+    )
+  })
+}
+
+///|
+test "bench wav decode pcm24 4096 frames stereo" (b : @bench.T) {
+  let buffer = try
+    @buffer.AudioBuffer::silence(frames=4096, channels=2, sample_rate=48000)
+  catch {
+    _ => fail("unexpected")
+  } noraise {
+    v => v
+  }
+  let bytes = @wav.encode_format(buffer, format=@wav.SampleFormat::Pcm24)
+  b.bench(fn() {
+    b.keep(
+      try @wav.decode(bytes) catch {
+        _ => buffer
+      } noraise {
+        v => v
+      },
+    )
+  })
+}

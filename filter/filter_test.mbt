@@ -440,3 +440,40 @@ test "one pole lowpass and dc blocker" {
     _ => fail("expected InvalidFrequency")
   }
 }
+
+///|
+test "bench svf process_block 4096" (b : @bench.T) {
+  let filt = try
+    @filter.Svf::new(cutoff=1000.0, sample_rate=48000, q=0.7071067811865476)
+  catch {
+    _ => fail("unexpected")
+  } noraise {
+    v => v
+  }
+  let input : Array[Double] = Array::make(4096, 0.5)
+  b.bench(fn() { b.keep(filt.process_block(input)) })
+}
+
+///|
+test "bench onepole process_block 4096" (b : @bench.T) {
+  let filt = try
+    @filter.OnePoleLowpass::new(cutoff=1000.0, sample_rate=48000)
+  catch {
+    _ => fail("unexpected")
+  } noraise {
+    v => v
+  }
+  let input : Array[Double] = Array::make(4096, 0.5)
+  b.bench(fn() { b.keep(filt.process_block(input)) })
+}
+
+///|
+test "bench dcblocker process_block 4096" (b : @bench.T) {
+  let filt = try @filter.DcBlocker::new(cutoff=20.0, sample_rate=48000) catch {
+    _ => fail("unexpected")
+  } noraise {
+    v => v
+  }
+  let input : Array[Double] = Array::make(4096, 0.5)
+  b.bench(fn() { b.keep(filt.process_block(input)) })
+}

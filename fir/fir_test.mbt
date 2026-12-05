@@ -193,3 +193,21 @@ test "bench convolve_fft 4096 by 255" (b : @bench.T) {
     b.keep(out)
   })
 }
+
+///|
+test "bench convolve 4096 by 255" (b : @bench.T) {
+  let signal : Array[Double] = Array::make(4096, 0.25)
+  let kernel = try
+    @fir.design_lowpass(
+      taps=255,
+      cutoff=4000.0,
+      sample_rate=48000,
+      kind=@window.WindowKind::Blackman,
+    )
+  catch {
+    _ => fail("unexpected")
+  } noraise {
+    v => v
+  }
+  b.bench(fn() { b.keep(@fir.convolve(signal, kernel)) })
+}

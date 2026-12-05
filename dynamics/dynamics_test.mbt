@@ -198,3 +198,37 @@ test "gain reduction validation" {
     _ => fail("expected InvalidKnee")
   }
 }
+
+///|
+test "bench level detector peak process_block 4096" (b : @bench.T) {
+  let det = try
+    @dynamics.LevelDetector::new(
+      mode=@dynamics.DetectorMode::Peak,
+      attack_samples=10,
+      release_samples=100,
+    )
+  catch {
+    _ => fail("unexpected")
+  } noraise {
+    v => v
+  }
+  let input : Array[Double] = Array::make(4096, 0.5)
+  b.bench(fn() { b.keep(det.process_block(input)) })
+}
+
+///|
+test "bench level detector rms process_block 4096" (b : @bench.T) {
+  let det = try
+    @dynamics.LevelDetector::new(
+      mode=@dynamics.DetectorMode::Rms,
+      attack_samples=10,
+      release_samples=100,
+    )
+  catch {
+    _ => fail("unexpected")
+  } noraise {
+    v => v
+  }
+  let input : Array[Double] = Array::make(4096, 0.5)
+  b.bench(fn() { b.keep(det.process_block(input)) })
+}
