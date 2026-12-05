@@ -6,9 +6,23 @@ import {
 }
 
 // Values
+pub fn allpass_coeffs(cutoff~ : Double, sample_rate~ : Int32, q~ : Double) -> BiquadCoeffs raise FilterError
+
+pub fn bandpass_peak_coeffs(cutoff~ : Double, sample_rate~ : Int32, q~ : Double) -> BiquadCoeffs raise FilterError
+
+pub fn bandpass_skirt_coeffs(cutoff~ : Double, sample_rate~ : Int32, q~ : Double) -> BiquadCoeffs raise FilterError
+
 pub fn highpass_coeffs(cutoff~ : Double, sample_rate~ : Int32, q~ : Double) -> BiquadCoeffs raise FilterError
 
+pub fn highshelf_coeffs(cutoff~ : Double, sample_rate~ : Int32, q~ : Double, gain_db~ : Double) -> BiquadCoeffs raise FilterError
+
 pub fn lowpass_coeffs(cutoff~ : Double, sample_rate~ : Int32, q~ : Double) -> BiquadCoeffs raise FilterError
+
+pub fn lowshelf_coeffs(cutoff~ : Double, sample_rate~ : Int32, q~ : Double, gain_db~ : Double) -> BiquadCoeffs raise FilterError
+
+pub fn notch_coeffs(cutoff~ : Double, sample_rate~ : Int32, q~ : Double) -> BiquadCoeffs raise FilterError
+
+pub fn peaking_coeffs(cutoff~ : Double, sample_rate~ : Int32, q~ : Double, gain_db~ : Double) -> BiquadCoeffs raise FilterError
 
 // Errors
 pub(all) suberror FilterError {
@@ -38,6 +52,47 @@ pub(all) struct BiquadCoeffs {
   b2 : Double
   a1 : Double
   a2 : Double
+}
+
+pub struct DcBlocker {
+  r : Double
+  mut x1 : Double
+  mut y1 : Double
+}
+pub fn DcBlocker::new(cutoff~ : Double, sample_rate~ : Int32) -> Self raise FilterError
+pub fn DcBlocker::process(Self, Double) -> Double
+pub fn DcBlocker::process_block(Self, Array[Double]) -> Array[Double]
+pub fn DcBlocker::reset(Self) -> Unit
+
+pub struct OnePoleLowpass {
+  a : Double
+  mut y : Double
+}
+pub fn OnePoleLowpass::new(cutoff~ : Double, sample_rate~ : Int32) -> Self raise FilterError
+pub fn OnePoleLowpass::process(Self, Double) -> Double
+pub fn OnePoleLowpass::process_block(Self, Array[Double]) -> Array[Double]
+pub fn OnePoleLowpass::reset(Self) -> Unit
+pub fn OnePoleLowpass::value(Self) -> Double
+
+pub struct Svf {
+  g : Double
+  k : Double
+  a1 : Double
+  a2 : Double
+  a3 : Double
+  mut ic1 : Double
+  mut ic2 : Double
+}
+pub fn Svf::new(cutoff~ : Double, sample_rate~ : Int32, q~ : Double) -> Self raise FilterError
+pub fn Svf::process(Self, Double) -> SvfOutput
+pub fn Svf::process_block(Self, Array[Double]) -> (Array[Double], Array[Double], Array[Double])
+pub fn Svf::reset(Self) -> Unit
+
+#derive(Eq, @debug.Debug)
+pub(all) struct SvfOutput {
+  low : Double
+  band : Double
+  high : Double
 }
 
 // Type aliases

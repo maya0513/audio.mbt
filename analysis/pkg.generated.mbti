@@ -1,0 +1,19 @@
+// Generated using `moon info`, DON'T EDIT IT
+package "maya0513/audio/analysis"
+
+// Values
+pub fn autocorrelation(Array[Double], max_lag~ : Int32) -> Array[Double]
+
+pub fn spectral_centroid(Array[Double]) -> Double
+
+pub fn spectral_flatness(Array[Double]) -> Double
+
+pub fn zero_crossing_rate(Array[Double]) -> Double
+
+// Errors
+
+// Types and methods
+
+// Type aliases
+
+// Traits

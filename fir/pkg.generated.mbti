@@ -1,0 +1,29 @@
+// Generated using `moon info`, DON'T EDIT IT
+package "maya0513/audio/fir"
+
+import {
+  "maya0513/audio/fft",
+  "maya0513/audio/window",
+}
+
+// Values
+pub fn convolve(Array[Double], Array[Double]) -> Array[Double]
+
+pub fn convolve_fft(Array[Double], Array[Double]) -> Array[Double] raise @fft.FftError
+
+pub fn design_highpass(taps~ : Int32, cutoff~ : Double, sample_rate~ : Int32, kind~ : @window.WindowKind) -> Array[Double] raise
+
+pub fn design_lowpass(taps~ : Int32, cutoff~ : Double, sample_rate~ : Int32, kind~ : @window.WindowKind) -> Array[Double] raise
+
+// Errors
+pub(all) suberror FirError {
+  InvalidTaps(Int32)
+  InvalidCutoff(Double)
+  InvalidSampleRate(Int32)
+}
+
+// Types and methods
+
+// Type aliases
+
+// Traits

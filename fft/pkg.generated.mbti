@@ -6,7 +6,17 @@ import {
 }
 
 // Values
+pub fn dct2(Array[Double]) -> Array[Double] raise FftError
+
+pub fn dct3(Array[Double]) -> Array[Double] raise FftError
+
+pub fn dft(Array[Complex]) -> Array[Complex] raise FftError
+
 pub fn fft(Array[Complex]) -> Array[Complex] raise FftError
+
+pub fn fft_real(Array[Double]) -> Array[Complex] raise FftError
+
+pub fn goertzel(Array[Double], bin~ : Int32) -> Complex raise FftError
 
 pub fn ifft(Array[Complex]) -> Array[Complex] raise FftError
 
@@ -17,6 +27,7 @@ pub fn magnitude_spectrum(Array[Double]) -> Array[Double] raise FftError
 // Errors
 pub(all) suberror FftError {
   InvalidLength(Int32)
+  InvalidBin(Int32)
 }
 
 // Types and methods

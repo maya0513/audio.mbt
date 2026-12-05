@@ -3,12 +3,21 @@ package "maya0513/audio/wav"
 
 import {
   "maya0513/audio/buffer",
+  "moonbitlang/core/debug",
 }
 
 // Values
 pub fn decode(Bytes) -> @buffer.AudioBuffer raise
 
+pub fn decode_smpl(Bytes) -> SmplMetadata? raise
+
 pub fn encode(@buffer.AudioBuffer) -> Bytes
+
+pub fn encode_format(@buffer.AudioBuffer, format~ : SampleFormat) -> Bytes
+
+pub fn encode_smpl(@buffer.AudioBuffer, SmplMetadata) -> Bytes raise
+
+pub fn sample_period_for(Int32) -> Int32
 
 // Errors
 pub(all) suberror WavError {
@@ -25,6 +34,37 @@ pub(all) suberror WavError {
 }
 
 // Types and methods
+#derive(Eq, @debug.Debug)
+pub(all) enum SampleFormat {
+  Pcm8
+  Pcm16
+  Pcm24
+  Pcm32
+  Float32
+}
+
+pub struct SmplLoop {
+  cue_point_id : Int32
+  loop_type : Int32
+  start_frame : Int32
+  end_frame : Int32
+  fraction : Int32
+  play_count : Int32
+}
+pub fn SmplLoop::new(cue_point_id~ : Int32, loop_type~ : Int32, start_frame~ : Int32, end_frame~ : Int32, fraction~ : Int32, play_count~ : Int32) -> Self
+
+pub struct SmplMetadata {
+  manufacturer : Int32
+  product : Int32
+  sample_period : Int32
+  midi_unity_note : Int32
+  midi_pitch_fraction : Int32
+  smpte_format : Int32
+  smpte_offset : Int32
+  sampler_data : Int32
+  loops : Array[SmplLoop]
+}
+pub fn SmplMetadata::new(manufacturer~ : Int32, product~ : Int32, sample_period~ : Int32, midi_unity_note~ : Int32, midi_pitch_fraction~ : Int32, smpte_format~ : Int32, smpte_offset~ : Int32, sampler_data~ : Int32, loops~ : Array[SmplLoop]) -> Self
 
 // Type aliases
 

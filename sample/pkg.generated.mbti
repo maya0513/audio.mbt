@@ -28,6 +28,12 @@ pub(all) suberror SampleError {
 }
 
 // Types and methods
+pub struct Ditherer {
+  mut state : UInt32
+}
+pub fn Ditherer::new(UInt32) -> Self
+pub fn Ditherer::quantize_int16(Self, Double) -> Int32
+pub fn Ditherer::quantize_int32(Self, Double) -> Int32
 
 // Type aliases
 

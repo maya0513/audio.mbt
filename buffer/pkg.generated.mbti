@@ -1,7 +1,13 @@
 // Generated using `moon info`, DON'T EDIT IT
 package "maya0513/audio/buffer"
 
+import {
+  "moonbitlang/core/debug",
+}
+
 // Values
+pub fn from_mid_side(AudioBuffer, AudioBuffer) -> AudioBuffer raise BufferError
+
 pub fn from_planar(Array[Array[Double]], sample_rate~ : Int32) -> AudioBuffer raise BufferError
 
 // Errors
@@ -14,6 +20,8 @@ pub(all) suberror BufferError {
   FrameMismatch(expected~ : Int32, actual~ : Int32)
   SampleRateMismatch(expected~ : Int32, actual~ : Int32)
   ChannelOutOfRange(index~ : Int32, channels~ : Int32)
+  InvalidPeakTarget(Double)
+  InvalidThreshold(Double)
 }
 
 // Types and methods
@@ -25,13 +33,28 @@ pub struct AudioBuffer {
 pub fn AudioBuffer::apply_gain(Self, Double) -> Self
 pub fn AudioBuffer::channel(Self, Int32) -> Array[Double] raise BufferError
 pub fn AudioBuffer::clipped(Self) -> Self
+pub fn AudioBuffer::crossfade(Self, Self, frames~ : Int32, curve~ : FadeCurve) -> Self raise BufferError
 pub fn AudioBuffer::duration_seconds(Self) -> Double
+pub fn AudioBuffer::fade_in(Self, frames~ : Int32, curve~ : FadeCurve) -> Self raise BufferError
+pub fn AudioBuffer::fade_out(Self, frames~ : Int32, curve~ : FadeCurve) -> Self raise BufferError
 pub fn AudioBuffer::frames(Self) -> Int32
+pub fn AudioBuffer::leading_silence_frames(Self, threshold~ : Double) -> Int32 raise BufferError
+pub fn AudioBuffer::mid_side(Self) -> (Self, Self) raise BufferError
 pub fn AudioBuffer::mix(Self, Self) -> Self raise BufferError
 pub fn AudioBuffer::new(Array[Double], channels~ : Int32, sample_rate~ : Int32) -> Self raise BufferError
+pub fn AudioBuffer::normalize(Self, target_peak~ : Double) -> Self raise BufferError
 pub fn AudioBuffer::peak(Self) -> Double
+pub fn AudioBuffer::reverse(Self) -> Self
 pub fn AudioBuffer::rms(Self) -> Double
 pub fn AudioBuffer::silence(channels~ : Int32, frames~ : Int32, sample_rate~ : Int32) -> Self raise BufferError
+pub fn AudioBuffer::trailing_silence_frames(Self, threshold~ : Double) -> Int32 raise BufferError
+pub fn AudioBuffer::trim_silence(Self, threshold~ : Double) -> Self raise BufferError
+
+#derive(Eq, @debug.Debug)
+pub(all) enum FadeCurve {
+  Linear
+  EqualPower
+}
 
 // Type aliases
 

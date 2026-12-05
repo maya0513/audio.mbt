@@ -8,8 +8,8 @@ Internal sample representation is `Double` (`Array[Double]`),
 following the Sample / Frame / Signal separation of Rust's dasp
 and the API surface of the pure-MoonBit `moonbit-dsp` package.
 
-**Status: not published.** This repository is local-only for now;
-it is not on GitHub or mooncakes.io.
+**Status: not published.** The source lives on GitHub
+(github.com/maya0513/audio.mbt); it is not on mooncakes.io yet.
 
 ## Scope and non-goals
 
@@ -44,32 +44,39 @@ The boundary, in one list:
   never import each other; composition happens in libraries
   built on top of both.
 
-Conditional areas, if they are ever added:
+Areas admitted only in a restricted form:
 
-- Dynamics will be limited to detector and gain-computation
+- Dynamics is limited to detector and gain-computation
   building blocks: no presets, no automatic makeup gain, no
   side-chain routing, and no packaged effect units.
-- Anything randomised (dither, coloured noise) will take an
-  explicit seed and stay deterministic, like the existing
+- Anything randomised (dither, coloured noise) takes an
+  explicit seed and stays deterministic, like the existing
   noise generator; there is no global random source.
-- WAV chunk metadata beyond the audio data itself (such as
-  `smpl` loop points) will be exposed, if at all, only as raw
-  numeric metadata kept separate from `AudioBuffer`, with no
-  playback semantics attached.
+- WAV chunk metadata beyond the audio data itself (`smpl`
+  loop points) is exposed only as raw numeric metadata kept
+  separate from `AudioBuffer`, with no playback semantics
+  attached.
+- Resampling and FIR design are pure functions of their
+  numeric parameters (rates, cutoffs, tap counts); no device
+  or file concerns enter.
 
 ## Packages
 
 | Package | Contents |
 |---|---|
-| `maya0513/audio/sample` | Unit-sample conversions (Double <-> Int16/Int32/Float) with saturation, dB <-> linear gain. `clamp_int16` is proven. |
-| `maya0513/audio/buffer` | Interleaved `AudioBuffer`: planar conversion, gain, mix, clip, peak / RMS. |
-| `maya0513/audio/oscillator` | Phase-accumulator oscillator (sine / square / sawtooth / triangle) and a deterministic LCG white-noise generator. |
-| `maya0513/audio/envelope` | ADSR envelope as a sample-stepped state machine. |
-| `maya0513/audio/filter` | RBJ Audio EQ Cookbook biquads (low-pass / high-pass), Direct Form I processing. |
+| `maya0513/audio/sample` | Unit-sample conversions (Double <-> Int16/Int32/Float) with saturation, dB <-> linear gain, deterministic TPDF `Ditherer`. `clamp_int16` is proven. |
+| `maya0513/audio/buffer` | Interleaved `AudioBuffer`: planar conversion, gain, mix, clip, peak / RMS, normalise to an explicit peak target, fades, silence trim, crossfade, mid/side, reverse. |
+| `maya0513/audio/oscillator` | Phase-accumulator oscillator (sine / square / sawtooth / triangle) with polyBLEP on the discontinuous waveforms, `TableOscillator` over caller-supplied tables, and a deterministic LCG noise generator (white / pink / brown). |
+| `maya0513/audio/envelope` | ADSR, AR and ASR envelopes as sample-stepped state machines, with retrigger-from-current-level. |
+| `maya0513/audio/filter` | RBJ Audio EQ Cookbook biquads (the full family: low/high-pass, both band-pass forms, notch, all-pass, peaking, shelves), Direct Form I processing, Zavalishin trapezoidal SVF, one-pole low-pass and DC blocker. |
 | `maya0513/audio/ringbuffer` | Fixed-capacity ring buffer. `normalize_index` is proven. |
-| `maya0513/audio/window` | Rectangular / Hann / Hamming windows. |
-| `maya0513/audio/fft` | Radix-2 FFT / IFFT over a `Complex` type, magnitude spectrum. Floating-point DSP is covered by tolerance tests, not proofs. |
-| `maya0513/audio/wav` | In-memory WAV codec on `Bytes`: 16-bit PCM encode / decode (chunk skipping, header validation, roundtrip-tested). Float WAV and other bit depths are rejected explicitly. No file IO. |
+| `maya0513/audio/window` | Rectangular / Hann / Hamming / Blackman / Blackman-Harris / Kaiser / FlatTop / Bartlett / Welch windows. |
+| `maya0513/audio/fft` | Radix-2 FFT / IFFT over a `Complex` type, magnitude spectrum, real-input FFT, arbitrary-length DFT (Bluestein), DCT-II/III, Goertzel single-bin analysis. Floating-point DSP is covered by tolerance tests, not proofs. |
+| `maya0513/audio/fir` | Windowed-sinc FIR design (low-pass / high-pass), direct convolution and FFT-based convolution. |
+| `maya0513/audio/resample` | Windowed-sinc resampling between two sample rates given as parameters. |
+| `maya0513/audio/dynamics` | Peak / RMS level detector with attack/release smoothing, and a static soft-knee gain-computer curve. No presets, makeup gain or side-chaining. |
+| `maya0513/audio/analysis` | Numeric analysis only: autocorrelation, zero-crossing rate, spectral centroid and flatness. |
+| `maya0513/audio/wav` | In-memory WAV codec on `Bytes`: PCM 8/16/24/32-bit and float32 encode / decode (chunk skipping, header validation, roundtrip-tested), plus `smpl` chunk raw numeric metadata. Unsupported formats are rejected explicitly. No file IO. |
 
 ## Example
 

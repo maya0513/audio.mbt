@@ -1,0 +1,40 @@
+// Generated using `moon info`, DON'T EDIT IT
+package "maya0513/audio/dynamics"
+
+import {
+  "moonbitlang/core/debug",
+}
+
+// Values
+pub fn gain_reduction_db(level_db~ : Double, threshold_db~ : Double, ratio~ : Double, knee_db~ : Double) -> Double raise DynamicsError
+
+// Errors
+pub(all) suberror DynamicsError {
+  NegativeSamples(name~ : String, value~ : Int32)
+  InvalidRatio(Double)
+  InvalidKnee(Double)
+}
+
+// Types and methods
+#derive(Eq, @debug.Debug)
+pub(all) enum DetectorMode {
+  Peak
+  Rms
+}
+
+pub struct LevelDetector {
+  mode : DetectorMode
+  attack : Double
+  release : Double
+  mut state : Double
+}
+pub fn LevelDetector::level(Self) -> Double
+pub fn LevelDetector::mode(Self) -> DetectorMode
+pub fn LevelDetector::new(mode~ : DetectorMode, attack_samples~ : Int32, release_samples~ : Int32) -> Self raise DynamicsError
+pub fn LevelDetector::process(Self, Double) -> Double
+pub fn LevelDetector::process_block(Self, Array[Double]) -> Double
+pub fn LevelDetector::reset(Self) -> Unit
+
+// Type aliases
+
+// Traits

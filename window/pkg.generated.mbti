@@ -24,6 +24,12 @@ pub(all) enum WindowKind {
   Rectangular
   Hann
   Hamming
+  Blackman
+  BlackmanHarris
+  FlatTop
+  Bartlett
+  Welch
+  Kaiser(Double)
 }
 
 // Type aliases

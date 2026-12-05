@@ -6,6 +6,10 @@ import {
 }
 
 // Values
+pub fn brown_noise(UInt32, Int32) -> Array[Double]
+
+pub fn pink_noise(UInt32, Int32) -> Array[Double]
+
 pub fn waveform_value(Waveform, Double) -> Double
 
 pub fn white_noise(UInt32, Int32) -> Array[Double]
@@ -14,13 +18,24 @@ pub fn white_noise(UInt32, Int32) -> Array[Double]
 pub(all) suberror OscillatorError {
   InvalidFrequency(Double)
   InvalidSampleRate(Int32)
+  EmptyTable
 }
 
 // Types and methods
 pub struct NoiseGenerator {
   mut state : UInt32
+  mut pink_b0 : Double
+  mut pink_b1 : Double
+  mut pink_b2 : Double
+  mut pink_b3 : Double
+  mut pink_b4 : Double
+  mut pink_b5 : Double
+  mut pink_b6 : Double
+  mut brown : Double
 }
 pub fn NoiseGenerator::new(UInt32) -> Self
+pub fn NoiseGenerator::next_brown_sample(Self) -> Double
+pub fn NoiseGenerator::next_pink_sample(Self) -> Double
 pub fn NoiseGenerator::next_sample(Self) -> Double
 
 pub struct Oscillator {
@@ -35,6 +50,19 @@ pub fn Oscillator::phase(Self) -> Double
 pub fn Oscillator::phase_increment(Self) -> Double
 pub fn Oscillator::render(Self, Int32) -> Array[Double]
 pub fn Oscillator::reset(Self) -> Unit
+
+pub struct TableOscillator {
+  table : Array[Double]
+  frequency : Double
+  sample_rate : Int32
+  mut phase : Double
+}
+pub fn TableOscillator::new(Array[Double], frequency~ : Double, sample_rate~ : Int32) -> Self raise OscillatorError
+pub fn TableOscillator::next_sample(Self) -> Double
+pub fn TableOscillator::phase(Self) -> Double
+pub fn TableOscillator::phase_increment(Self) -> Double
+pub fn TableOscillator::render(Self, Int32) -> Array[Double]
+pub fn TableOscillator::reset(Self) -> Unit
 
 #derive(Eq, @debug.Debug)
 pub(all) enum Waveform {
