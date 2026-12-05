@@ -82,10 +82,8 @@ pub fn spectral_flatness(magnitudes : Array[Double]) -> Double {
     log_sum = log_sum + @math.ln(v)
     sum = sum + v
   }
+  // Every magnitude is positive here (non-positive values
+  // returned 0.0 above), so the arithmetic mean is positive.
   let arithmetic = sum / n.to_double()
-  if arithmetic == 0.0 {
-    0.0
-  } else {
-    @math.exp(log_sum / n.to_double()) / arithmetic
-  }
+  @math.exp(log_sum / n.to_double()) / arithmetic
 }

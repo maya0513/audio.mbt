@@ -312,3 +312,24 @@ test "table oscillator validation" {
     _ => fail("expected InvalidSampleRate")
   }
 }
+
+///|
+test "polyblep corrects before the wrap too" {
+  // dt = 5/48; the 10th sample sits at phase 0.9375, inside
+  // the pre-wrap correction zone (t > 1 - dt).
+  let osc = try
+    @oscillator.Oscillator::new(
+      @oscillator.Waveform::Sawtooth,
+      frequency=5000.0,
+      sample_rate=48000,
+    )
+  catch {
+    _ => fail("unexpected")
+  } noraise {
+    v => v
+  }
+  let out = osc.render(10)
+  // naive = 0.875; u = (0.9375 - 1) / (5/48) = -0.6;
+  // blep = u^2 + 2u + 1 = 0.16; corrected = 0.875 - 0.16.
+  assert_true(out[9].is_close(0.715, absolute_tolerance=1.0e-9))
+}

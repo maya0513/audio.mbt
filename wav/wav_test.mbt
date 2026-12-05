@@ -557,3 +557,55 @@ test "wav smpl malformed" {
     _ => fail("expected NotWave")
   }
 }
+
+///|
+test "wav smpl truncated chunk names" {
+  // Hand-built files: RIFF/WAVE header plus one chunk whose
+  // declared size runs past the end of the file.
+  let build = fn(tag : String) {
+    let arr : Array[Byte] = []
+    for ch in "RIFF" {
+      arr.push(ch.to_int().to_byte())
+    }
+    arr.push(b'\x20')
+    arr.push(0)
+    arr.push(0)
+    arr.push(0)
+    for ch in "WAVE" {
+      arr.push(ch.to_int().to_byte())
+    }
+    for ch in tag {
+      arr.push(ch.to_int().to_byte())
+    }
+    // Declared size 1000, but no payload follows.
+    arr.push(b'\xE8')
+    arr.push(b'\x03')
+    arr.push(0)
+    arr.push(0)
+    Bytes::from_array(arr[:])
+  }
+  try @wav.decode_smpl(build("smpl")) catch {
+    @wav.WavError::TruncatedChunk(name~) => @debug.assert_eq(name, "smpl")
+    _ => fail("wrong error")
+  } noraise {
+    _ => fail("expected TruncatedChunk")
+  }
+  try @wav.decode_smpl(build("JUNK")) catch {
+    @wav.WavError::TruncatedChunk(name~) => @debug.assert_eq(name, "unknown")
+    _ => fail("wrong error")
+  } noraise {
+    _ => fail("expected TruncatedChunk")
+  }
+  try @wav.decode_smpl(build("fmt ")) catch {
+    @wav.WavError::TruncatedChunk(name~) => @debug.assert_eq(name, "fmt ")
+    _ => fail("wrong error")
+  } noraise {
+    _ => fail("expected TruncatedChunk")
+  }
+  try @wav.decode_smpl(build("data")) catch {
+    @wav.WavError::TruncatedChunk(name~) => @debug.assert_eq(name, "data")
+    _ => fail("wrong error")
+  } noraise {
+    _ => fail("expected TruncatedChunk")
+  }
+}

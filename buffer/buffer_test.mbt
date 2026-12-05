@@ -380,6 +380,15 @@ test "fades shape the gain" {
     v => v
   }
   @debug.assert_eq(clamped.samples, [0.0, 0.25, 0.5, 0.75])
+  // A fade shorter than the buffer leaves the head untouched.
+  let partial = try
+    buf.fade_out(frames=2, curve=@buffer.FadeCurve::Linear)
+  catch {
+    _ => fail("unexpected")
+  } noraise {
+    v => v
+  }
+  @debug.assert_eq(partial.samples, [1.0, 1.0, 0.5, 0.0])
   try buf.fade_in(frames=-1, curve=@buffer.FadeCurve::Linear) catch {
     @buffer.BufferError::InvalidFrames(n) => @debug.assert_eq(n, -1)
     _ => fail("wrong error")
@@ -501,6 +510,21 @@ test "crossfade mixes the overlap" {
   assert_true(
     ep.samples[3].is_close(1.4142135623730951, absolute_tolerance=1.0e-12),
   )
+  // Asymmetric lengths: the overlap limit is the shorter side.
+  let short = try mono([2.0, 2.0]) catch {
+    _ => fail("unexpected")
+  } noraise {
+    v => v
+  }
+  let asym = try
+    short.crossfade(a, frames=1, curve=@buffer.FadeCurve::Linear)
+  catch {
+    _ => fail("unexpected")
+  } noraise {
+    v => v
+  }
+  @debug.assert_eq(asym.frames(), 5)
+  @debug.assert_eq(asym.samples, [2.0, 2.0, 1.0, 1.0, 1.0])
   // Errors: overlap too long, format mismatch, negative.
   try a.crossfade(b, frames=5, curve=@buffer.FadeCurve::Linear) catch {
     @buffer.BufferError::FrameMismatch(expected~, actual~) => {
