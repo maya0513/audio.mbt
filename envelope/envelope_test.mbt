@@ -225,3 +225,209 @@ test "bench envelope attack+decay 4096 steps" (b : @bench.T) {
     b.keep(acc)
   })
 }
+
+///|
+test "retrigger from current level" {
+  let params = try
+    @envelope.Adsr::new(
+      attack_samples=10,
+      decay_samples=10,
+      sustain_level=0.5,
+      release_samples=10,
+    )
+  catch {
+    _ => fail("unexpected")
+  } noraise {
+    v => v
+  }
+  let env = @envelope.Envelope::new(params)
+  env.trigger()
+  // Half-way up the attack the level is 0.5.
+  let mut v = 0.0
+  for _ in 0..<5 {
+    v = env.next_value()
+  }
+  assert_true(v == 0.5)
+  // Retriggering from the current level continues from 0.5
+  // instead of dropping to zero: after 5 more samples it is at
+  // 0.5 + 0.5 * 0.5 = 0.75.
+  env.trigger_from_current()
+  for _ in 0..<5 {
+    v = env.next_value()
+  }
+  assert_true(v == 0.75)
+  // The plain trigger still restarts from zero.
+  env.trigger()
+  assert_true(env.next_value() == 0.1)
+}
+
+///|
+test "ar envelope runs attack then release" {
+  let params = try
+    @envelope.Ar::new(attack_samples=4, release_samples=2)
+  catch {
+    _ => fail("unexpected")
+  } noraise {
+    v => v
+  }
+  @debug.assert_eq(params.attack_samples, 4)
+  @debug.assert_eq(params.release_samples, 2)
+  let env = @envelope.ArEnvelope::new(params)
+  assert_true(env.is_idle())
+  assert_true(env.next_value() == 0.0)
+  env.trigger()
+  @debug.assert_eq(env.stage(), @envelope.ArStage::Attack)
+  @debug.assert_eq(env.next_value(), 0.25)
+  @debug.assert_eq(env.next_value(), 0.5)
+  // Early release from the current level (0.5 over 2 samples).
+  env.release()
+  @debug.assert_eq(env.stage(), @envelope.ArStage::Release)
+  @debug.assert_eq(env.next_value(), 0.25)
+  @debug.assert_eq(env.next_value(), 0.0)
+  assert_true(env.is_idle())
+  // Release while idle is a no-op.
+  env.release()
+  assert_true(env.is_idle())
+  // Full cycle: attack completes into release automatically.
+  env.trigger()
+  @debug.assert_eq(env.next_value(), 0.25)
+  @debug.assert_eq(env.next_value(), 0.5)
+  @debug.assert_eq(env.next_value(), 0.75)
+  @debug.assert_eq(env.next_value(), 1.0)
+  @debug.assert_eq(env.stage(), @envelope.ArStage::Release)
+  @debug.assert_eq(env.next_value(), 0.5)
+  @debug.assert_eq(env.next_value(), 0.0)
+  assert_true(env.is_idle())
+  // Retrigger from current level mid-release.
+  env.trigger()
+  ignore(env.next_value())
+  ignore(env.next_value())
+  env.release()
+  ignore(env.next_value())
+  let before = env.level()
+  env.trigger_from_current()
+  let after = env.next_value()
+  assert_true(after > before && after < 1.0)
+}
+
+///|
+test "ar envelope zero length stages" {
+  let params = try
+    @envelope.Ar::new(attack_samples=0, release_samples=0)
+  catch {
+    _ => fail("unexpected")
+  } noraise {
+    v => v
+  }
+  let env = @envelope.ArEnvelope::new(params)
+  env.trigger()
+  @debug.assert_eq(env.next_value(), 1.0)
+  @debug.assert_eq(env.next_value(), 0.0)
+  assert_true(env.is_idle())
+}
+
+///|
+test "ar validation" {
+  try @envelope.Ar::new(attack_samples=-1, release_samples=0) catch {
+    @envelope.EnvelopeError::NegativeSamples(name~, value~) => {
+      @debug.assert_eq(name, "attack")
+      @debug.assert_eq(value, -1)
+    }
+    _ => fail("wrong error")
+  } noraise {
+    _ => fail("expected NegativeSamples")
+  }
+  try @envelope.Ar::new(attack_samples=0, release_samples=-3) catch {
+    @envelope.EnvelopeError::NegativeSamples(name~, ..) =>
+      @debug.assert_eq(name, "release")
+    _ => fail("wrong error")
+  } noraise {
+    _ => fail("expected NegativeSamples")
+  }
+}
+
+///|
+test "asr envelope" {
+  let params = try
+    @envelope.Asr::new(attack_samples=4, sustain_level=0.6, release_samples=2)
+  catch {
+    _ => fail("unexpected")
+  } noraise {
+    v => v
+  }
+  @debug.assert_eq(params.attack_samples, 4)
+  @debug.assert_eq(params.sustain_level, 0.6)
+  @debug.assert_eq(params.release_samples, 2)
+  let env = @envelope.AsrEnvelope::new(params)
+  assert_true(env.is_idle())
+  assert_true(env.next_value() == 0.0)
+  env.trigger()
+  // Attack ramps 0 -> 0.6 in 4 steps.
+  assert_true(env.next_value().is_close(0.15))
+  assert_true(env.next_value().is_close(0.3))
+  assert_true(env.next_value().is_close(0.45))
+  assert_true(env.next_value().is_close(0.6))
+  @debug.assert_eq(env.stage(), @envelope.AsrStage::Sustain)
+  assert_true(env.next_value() == 0.6)
+  env.release()
+  assert_true(env.next_value().is_close(0.3))
+  assert_true(env.next_value() == 0.0)
+  assert_true(env.is_idle())
+  env.release()
+  assert_true(env.is_idle())
+  // Retrigger from current level.
+  env.trigger()
+  ignore(env.next_value())
+  let before = env.level()
+  env.trigger_from_current()
+  let after = env.next_value()
+  assert_true(after > before)
+}
+
+///|
+test "asr envelope zero attack and release" {
+  let params = try
+    @envelope.Asr::new(attack_samples=0, sustain_level=0.5, release_samples=0)
+  catch {
+    _ => fail("unexpected")
+  } noraise {
+    v => v
+  }
+  let env = @envelope.AsrEnvelope::new(params)
+  env.trigger()
+  assert_true(env.next_value() == 0.5)
+  @debug.assert_eq(env.stage(), @envelope.AsrStage::Sustain)
+  env.release()
+  assert_true(env.next_value() == 0.0)
+  assert_true(env.is_idle())
+}
+
+///|
+test "asr validation" {
+  try
+    @envelope.Asr::new(attack_samples=-1, sustain_level=0.5, release_samples=0)
+  catch {
+    @envelope.EnvelopeError::NegativeSamples(name~, ..) =>
+      @debug.assert_eq(name, "attack")
+    _ => fail("wrong error")
+  } noraise {
+    _ => fail("expected NegativeSamples")
+  }
+  try
+    @envelope.Asr::new(attack_samples=0, sustain_level=0.5, release_samples=-1)
+  catch {
+    @envelope.EnvelopeError::NegativeSamples(name~, ..) =>
+      @debug.assert_eq(name, "release")
+    _ => fail("wrong error")
+  } noraise {
+    _ => fail("expected NegativeSamples")
+  }
+  try
+    @envelope.Asr::new(attack_samples=0, sustain_level=1.5, release_samples=0)
+  catch {
+    @envelope.EnvelopeError::InvalidSustain(v) => assert_true(v == 1.5)
+    _ => fail("wrong error")
+  } noraise {
+    _ => fail("expected InvalidSustain")
+  }
+}
