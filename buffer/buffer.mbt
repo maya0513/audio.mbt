@@ -406,23 +406,35 @@ pub fn AudioBuffer::crossfade(
   if frames > limit {
     raise BufferError::FrameMismatch(expected=limit, actual=frames)
   }
-  let total = self.frames() + other.frames() - frames
-  let out : Array[Double] = Array::make(total * self.channels, 0.0)
-  for f in 0..<total {
-    for c in 0..<self.channels {
-      let idx = f * self.channels + c
-      if f < self.frames() - frames {
-        out[idx] = self.samples[idx]
-      } else if f >= self.frames() {
-        out[idx] = other.samples[(f - self.frames() + frames) * self.channels +
-          c]
-      } else {
-        let i = f - (self.frames() - frames)
-        let t = i.to_double() / frames.to_double()
-        out[idx] = self.samples[idx] * fade_down(curve, t) +
-          other.samples[i * self.channels + c] * fade_up(curve, t)
-      }
+  let channels = self.channels
+  let self_frames = self.frames()
+  let other_frames = other.frames()
+  let total = self_frames + other_frames - frames
+  let out : Array[Double] = Array::make(total * channels, 0.0)
+  // Region-wise loops: every output sample is computed by the
+  // same expression as the previous branch-per-sample form,
+  // but the fade gains are evaluated once per frame instead
+  // of once per channel, the branch is hoisted out of the
+  // sample loop, and `frames()` is not recomputed per sample.
+  let head = (self_frames - frames) * channels
+  for idx in 0..<head {
+    out[idx] = self.samples[idx]
+  }
+  for i in 0..<frames {
+    let t = i.to_double() / frames.to_double()
+    let down = fade_down(curve, t)
+    let up = fade_up(curve, t)
+    let self_base = head + i * channels
+    let other_base = i * channels
+    for c in 0..<channels {
+      out[self_base + c] = self.samples[self_base + c] * down +
+        other.samples[other_base + c] * up
     }
+  }
+  let tail_src = frames * channels
+  let tail_len = (other_frames - frames) * channels
+  for j in 0..<tail_len {
+    out[self_frames * channels + j] = other.samples[tail_src + j]
   }
   { samples: out, channels: self.channels, sample_rate: self.sample_rate, }
 }
