@@ -49,7 +49,9 @@ test "spectral flatness" {
   )
   assert_true(@analysis.spectral_flatness([1.0, 0.0]) == 0.0)
   assert_true(@analysis.spectral_flatness([]) == 0.0)
-  // A single peak among equals is far from flat.
+  // A single peak among equals: the geometric mean is
+  // 8^(1/4) and the arithmetic mean is 11/4, so the flatness
+  // is exactly 8^(1/4) / 2.75 = 0.6115610292754288...
   let f = @analysis.spectral_flatness([1.0, 1.0, 1.0, 8.0])
-  assert_true(f > 0.0 && f < 0.65)
+  assert_true(f.is_close(0.6115610292754288, absolute_tolerance=1.0e-12))
 }
