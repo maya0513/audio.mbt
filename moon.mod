@@ -12,4 +12,4 @@ keywords = [ "audio", "dsp" ]
 
 preferred_target = "native"
 
-description = "Foundational audio DSP library for a DAW: samples, buffers, oscillators, envelopes, biquad filters, ring buffers, windows and FFT. Pure, in-memory, all targets."
+description = "Foundational audio DSP library: samples, buffers, oscillators, envelopes, biquad filters, ring buffers, windows and FFT. Pure, in-memory, all targets."

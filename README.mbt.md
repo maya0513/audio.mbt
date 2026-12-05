@@ -1,6 +1,6 @@
 # maya0513/audio
 
-Foundational audio DSP library for a DAW, written in pure MoonBit.
+Foundational audio DSP library, written in pure MoonBit.
 In-memory only: no FFI, no file IO, no async, so every package
 builds and tests on all targets (wasm, wasm-gc, js, native).
 
@@ -13,47 +13,49 @@ it is not on GitHub or mooncakes.io.
 
 ## Scope and non-goals
 
-In scope: unit-sample conversion, in-memory buffers, signal
-generation (oscillators, noise), envelopes, biquad filters, ring
-buffers, window functions, FFT, and an in-memory WAV (PCM16)
-codec. Everything is a pure function over in-memory data.
+This library is a set of foundational building blocks for audio
+signal processing over neutral in-memory data: unit samples,
+buffers of samples, and byte streams. Everything is a pure
+function over that data: no IO, no FFI, no async, and failures
+are explicit typed errors rather than panics or silent
+coercion.
 
-Out of scope, by design:
+The boundary, in one list:
 
-- Audio devices, realtime streaming and file IO. This library
-  never touches the outside world; hosts move bytes and samples
-  across the boundary.
-- DAW-level concerns: tracks, clips, sequencing, mixing desks,
-  effect chains and plug-in hosting belong to libraries built
-  on top of this one, not in it.
-- Sample-rate conversion, FIR filter design and spectral
-  processing beyond the FFT itself are added only when the DAW
-  built on this library actually needs them.
-- Music theory. Pitch, scales and chords live in
-  `maya0513/music`; this library only receives frequencies as
-  `Double` hertz values and never imports it.
+- In scope: unit-sample conversion, in-memory buffers, signal
+  generation (oscillators, noise), envelopes, filters, ring
+  buffers, window functions, FFT, and an in-memory WAV codec.
+- The outside world is out of scope. Audio devices, realtime
+  streaming and file IO never appear here; hosts move bytes
+  and samples across the boundary.
+- Application semantics are out of scope. Tracks, clips,
+  sequencing, mixing desks, effect chains and plug-in hosting
+  are interpretations layered over these primitives by other
+  libraries, not primitives themselves.
+- There is no spectral processing beyond the transform
+  itself: no STFT, no phase vocoding, no spectral editing.
+- Loudness-standard normalisation (LUFS and friends) is an
+  application-level convention and is out of scope; the only
+  normalisation here is scaling to an explicit numeric
+  target.
+- Music theory is out of scope. Pitch, scales and chords
+  live in `maya0513/music`; this library only receives
+  frequencies as `Double` hertz values. The two libraries
+  never import each other; composition happens in libraries
+  built on top of both.
 
-## Scope and non-goals
+Conditional areas, if they are ever added:
 
-In scope: unit-sample conversion, in-memory buffers, signal
-generation (oscillators, noise), envelopes, biquad filters, ring
-buffers, window functions, FFT, and an in-memory WAV (PCM16)
-codec. Everything is a pure function over in-memory data.
-
-Out of scope, by design:
-
-- Audio devices, realtime streaming and file IO. This library
-  never touches the outside world; hosts move bytes and samples
-  across the boundary.
-- DAW-level concerns: tracks, clips, sequencing, mixing desks,
-  effect chains and plug-in hosting belong to libraries built
-  on top of this one, not in it.
-- Sample-rate conversion, FIR filter design and spectral
-  processing beyond the FFT itself are added only when the DAW
-  built on this library actually needs them.
-- Music theory. Pitch, scales and chords live in
-  `maya0513/music`; this library only receives frequencies as
-  `Double` hertz values and never imports it.
+- Dynamics will be limited to detector and gain-computation
+  building blocks: no presets, no automatic makeup gain, no
+  side-chain routing, and no packaged effect units.
+- Anything randomised (dither, coloured noise) will take an
+  explicit seed and stay deterministic, like the existing
+  noise generator; there is no global random source.
+- WAV chunk metadata beyond the audio data itself (such as
+  `smpl` loop points) will be exposed, if at all, only as raw
+  numeric metadata kept separate from `AudioBuffer`, with no
+  playback semantics attached.
 
 ## Packages
 
