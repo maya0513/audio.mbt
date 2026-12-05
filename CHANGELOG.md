@@ -6,6 +6,8 @@ semantic versioning.
 
 ## [Unreleased]
 
+## [0.2.0] - 2026-12-05
+
 ### Added
 
 - `filter`: the rest of the RBJ family (`bandpass_peak_coeffs`,
@@ -71,6 +73,17 @@ semantic versioning.
   `UnsupportedFormat` / `UnsupportedBits` from `decode`; they
   are supported (see Added). Format 6 and 12-bit PCM remain
   unsupported examples in the tests.
+
+### Performance
+
+- Hot paths tuned with interleaved A/B benchmarks (see
+  `docs/benchmarks.md`): `resample` evaluates its kernel
+  weights once per phase, `convolve_fft` uses the real FFT,
+  `fft_real` runs the shared transform directly, the
+  `process_block` loops of `Svf` / `OnePoleLowpass` /
+  `DcBlocker` / `LevelDetector` are specialized, `crossfade`
+  is region-wise, and wav `decode` dispatches per sample
+  format once instead of per sample.
 
 ## [0.1.0] - 2026-12-05
 
