@@ -103,9 +103,28 @@ pub fn LevelDetector::process_block(
   self : LevelDetector,
   input : Array[Double],
 ) -> Double {
-  for x in input {
-    ignore(self.process(x))
+  // Specialized loop (same state arithmetic in the same order
+  // as repeated `process`): `process_block` discards the
+  // per-sample level, so only the final level is computed --
+  // in Rms mode this also skips a `sqrt` per sample.
+  let attack = self.attack
+  let release = self.release
+  let mut state = self.state
+  match self.mode {
+    Peak =>
+      for x in input {
+        let target = x.abs()
+        let coeff = if target > state { attack } else { release }
+        state = coeff * state + (1.0 - coeff) * target
+      }
+    Rms =>
+      for x in input {
+        let target = x * x
+        let coeff = if target > state { attack } else { release }
+        state = coeff * state + (1.0 - coeff) * target
+      }
   }
+  self.state = state
   self.level()
 }
 
