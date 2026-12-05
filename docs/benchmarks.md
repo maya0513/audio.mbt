@@ -197,3 +197,28 @@ that lens to the remaining hot spots here.
   speed states mid-sequence several times, contaminating some
   means): fft min 53-56 -> 44.8 us, ifft min ~55 -> 45.2 us,
   magnitude_spectrum min ~43 -> 37.9 us at n = 1024.
+
+## wasm-gc baselines and FFT storage variants, 2026-12-05 night
+
+First wasm-gc measurements (`moon bench --target wasm-gc`).
+Most packages sit at roughly 1-3x their native times; the
+outlier is oscillator sine render at 265 us vs ~59 us native
+for 4096 samples, which is the platform cost of `sin` on
+wasm-gc, not code shape (white noise render is 24 us).
+
+FFT internal storage, three variants at n = 1024
+(native / wasm-gc, fft / ifft / magnitude_spectrum):
+
+- Array with checked access (previous): 45 / 46 / 39 us
+  native, 157 / 153 / 120 us wasm-gc.
+- FixedArray + unsafe access: 86 / 74 / 34 us native,
+  99 / 83 / 90 us wasm-gc. Fastest on wasm-gc, but the
+  native fft/ifft regress about 2x.
+- Array + unsafe access: 41 / 41 / 33 us native,
+  113 / 114 / 97 us wasm-gc. Faster than checked access on
+  both targets and fastest on native.
+
+Adopted: Array + unsafe access, confined to the fft package
+internals, where every index is in range by loop
+construction. The public API still validates lengths and
+raises as before.
