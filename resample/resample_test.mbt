@@ -150,3 +150,31 @@ test "resample many-phase rate pair uses the direct loop" {
     assert_true(v.is_close(0.7, absolute_tolerance=0.000000001))
   }
 }
+
+///|
+test "resample downsampling attenuates above the output Nyquist" {
+  // A 30 kHz sine sampled at 96 kHz sits above the 24 kHz
+  // Nyquist of the 48 kHz output. With the anti-aliasing
+  // kernel stretch it must be filtered out (measured
+  // steady-state peak is about 0.0002); without the stretch
+  // it would alias to 18 kHz at nearly full amplitude.
+  let n = 9600
+  let samples : Array[Double] = Array::make(n, 0.0)
+  for i in 0..<n {
+    samples[i] = @math.sin(2.0 * @math.PI * 30000.0 * i.to_double() / 96000.0)
+  }
+  let out = try
+    @resample.resample(samples, from_rate=96000, to_rate=48000)
+  catch {
+    _ => fail("unexpected")
+  } noraise {
+    v => v
+  }
+  let mut peak = 0.0
+  for i in 200..<4600 {
+    if out[i].abs() > peak {
+      peak = out[i].abs()
+    }
+  }
+  assert_true(peak < 0.05)
+}
