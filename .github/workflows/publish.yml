@@ -1,0 +1,38 @@
+name: Publish
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: publish-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install pinned tools with mise
+        uses: jdx/mise-action@v2
+
+      - name: Write Mooncakes credentials
+        env:
+          MOONCAKES_CREDENTIALS_JSON: ${{ secrets.MOONCAKES_CREDENTIALS_JSON }}
+        run: |
+          mkdir -p ~/.moon
+          printf '%s' "$MOONCAKES_CREDENTIALS_JSON" > ~/.moon/credentials.json
+
+      - name: Publish dry-run
+        run: moon publish --dry-run
+
+      - name: Publish to mooncakes
+        run: moon publish
+
+      - name: Remove Mooncakes credentials
+        if: always()
+        run: rm -f ~/.moon/credentials.json
