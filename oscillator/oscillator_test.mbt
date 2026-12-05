@@ -379,7 +379,7 @@ test "pink and brown noise spectral shape" {
   let skip = 4096
   let collect = fn(
     next : (@oscillator.NoiseGenerator) -> Double,
-  ) -> Array[Double] raise {
+  ) -> Array[Double] {
     let g = @oscillator.NoiseGenerator::new(123U)
     for _ in 0..<skip {
       ignore(next(g))
