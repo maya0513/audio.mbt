@@ -177,3 +177,266 @@ test "biquad process uses the previous input sample for b1" {
   assert_true(filt.process(2.0) == 1.5)
   assert_true(filt.process(4.0) == 3.25)
 }
+
+///|
+fn steady_amplitude(
+  coeffs : @filter.BiquadCoeffs,
+  freq : Double,
+  sample_rate : Int32,
+) -> Double {
+  let filt = @filter.Biquad::new(coeffs)
+  let n = 4800
+  let mut amp = 0.0
+  for i in 0..<n {
+    let x = @math.sin(
+      2.0 * @math.PI * freq * i.to_double() / sample_rate.to_double(),
+    )
+    let y = filt.process(x)
+    if i >= n - 1200 && y.abs() > amp {
+      amp = y.abs()
+    }
+  }
+  amp
+}
+
+///|
+test "rbj family frequency responses" {
+  let sr = 48000
+  let q = 0.7071067811865476
+  // Notch: kills the centre frequency, passes DC.
+  let notch = try
+    @filter.notch_coeffs(cutoff=1000.0, sample_rate=sr, q=2.0)
+  catch {
+    _ => fail("unexpected")
+  } noraise {
+    v => v
+  }
+  assert_true(steady_amplitude(notch, 1000.0, sr) < 0.001)
+  let dc = @filter.Biquad::new(notch).process_block(Array::make(2000, 1.0))
+  assert_true(dc[1999].is_close(1.0, absolute_tolerance=0.000001))
+  // All-pass: magnitude 1 everywhere.
+  let ap = try @filter.allpass_coeffs(cutoff=1000.0, sample_rate=sr, q~) catch {
+    _ => fail("unexpected")
+  } noraise {
+    v => v
+  }
+  assert_true(
+    steady_amplitude(ap, 1000.0, sr).is_close(1.0, absolute_tolerance=0.01),
+  )
+  assert_true(
+    steady_amplitude(ap, 100.0, sr).is_close(1.0, absolute_tolerance=0.01),
+  )
+  // Band-pass (peak): unity gain at the centre, zero at DC.
+  let bp = try
+    @filter.bandpass_peak_coeffs(cutoff=1000.0, sample_rate=sr, q=2.0)
+  catch {
+    _ => fail("unexpected")
+  } noraise {
+    v => v
+  }
+  assert_true(
+    steady_amplitude(bp, 1000.0, sr).is_close(1.0, absolute_tolerance=0.01),
+  )
+  let bdc = @filter.Biquad::new(bp).process_block(Array::make(2000, 1.0))
+  assert_true(bdc[1999].abs() < 0.001)
+  // Band-pass (skirt): gain at the centre equals q.
+  let bs = try
+    @filter.bandpass_skirt_coeffs(cutoff=1000.0, sample_rate=sr, q=2.0)
+  catch {
+    _ => fail("unexpected")
+  } noraise {
+    v => v
+  }
+  assert_true(
+    steady_amplitude(bs, 1000.0, sr).is_close(2.0, absolute_tolerance=0.02),
+  )
+  // Peaking at 0 dB is the identity, coefficient for coefficient.
+  let pk0 = try
+    @filter.peaking_coeffs(cutoff=1000.0, sample_rate=sr, q=1.0, gain_db=0.0)
+  catch {
+    _ => fail("unexpected")
+  } noraise {
+    v => v
+  }
+  assert_true(pk0.b0.is_close(1.0))
+  assert_true(pk0.b1.is_close(pk0.a1))
+  assert_true(pk0.b2.is_close(pk0.a2))
+  // Peaking +6 dB boosts the centre by about 2x.
+  let pk6 = try
+    @filter.peaking_coeffs(cutoff=1000.0, sample_rate=sr, q=1.0, gain_db=6.0)
+  catch {
+    _ => fail("unexpected")
+  } noraise {
+    v => v
+  }
+  assert_true(
+    steady_amplitude(pk6, 1000.0, sr).is_close(
+      1.9952623149688795,
+      absolute_tolerance=0.02,
+    ),
+  )
+  // Shelves at 0 dB are the identity too.
+  let ls0 = try
+    @filter.lowshelf_coeffs(cutoff=1000.0, sample_rate=sr, q~, gain_db=0.0)
+  catch {
+    _ => fail("unexpected")
+  } noraise {
+    v => v
+  }
+  assert_true(ls0.b0.is_close(1.0))
+  assert_true(ls0.b1.is_close(ls0.a1))
+  let hs0 = try
+    @filter.highshelf_coeffs(cutoff=1000.0, sample_rate=sr, q~, gain_db=0.0)
+  catch {
+    _ => fail("unexpected")
+  } noraise {
+    v => v
+  }
+  assert_true(hs0.b0.is_close(1.0))
+  assert_true(hs0.b1.is_close(hs0.a1))
+  // A +6 dB low shelf doubles low-frequency gain, keeps Nyquist-side gain 1.
+  let ls6 = try
+    @filter.lowshelf_coeffs(cutoff=1000.0, sample_rate=sr, q~, gain_db=6.0)
+  catch {
+    _ => fail("unexpected")
+  } noraise {
+    v => v
+  }
+  let ldc = @filter.Biquad::new(ls6).process_block(Array::make(4000, 1.0))
+  assert_true(ldc[3999].is_close(1.9952623149688795, absolute_tolerance=0.001))
+  assert_true(
+    steady_amplitude(ls6, 10000.0, sr).is_close(1.0, absolute_tolerance=0.05),
+  )
+  // Validation is shared with the existing designs.
+  try @filter.notch_coeffs(cutoff=-5.0, sample_rate=sr, q=1.0) catch {
+    @filter.FilterError::InvalidFrequency(_) => ()
+    _ => fail("wrong error")
+  } noraise {
+    _ => fail("expected InvalidFrequency")
+  }
+}
+
+///|
+test "svf outputs and identity" {
+  let svf = try
+    @filter.Svf::new(cutoff=1000.0, sample_rate=48000, q=2.0)
+  catch {
+    _ => fail("unexpected")
+  } noraise {
+    v => v
+  }
+  // x = low + k * band + high holds exactly at every step.
+  let mut x = 0.3
+  for _ in 0..<200 {
+    let out = svf.process(x)
+    let recomposed = out.low + 0.5 * out.band + out.high
+    assert_true(recomposed.is_close(x, absolute_tolerance=0.000000001))
+    x = -x * 0.9
+  }
+  // DC settles into the low output.
+  let svf2 = try
+    @filter.Svf::new(cutoff=1000.0, sample_rate=48000, q=0.7071067811865476)
+  catch {
+    _ => fail("unexpected")
+  } noraise {
+    v => v
+  }
+  let (low, band, high) = svf2.process_block(Array::make(4000, 1.0))
+  assert_true(low[3999].is_close(1.0, absolute_tolerance=0.000001))
+  assert_true(band[3999].abs() < 0.000001)
+  assert_true(high[3999].abs() < 0.000001)
+  // Reset restores the initial state exactly.
+  svf2.reset()
+  let out = svf2.process(1.0)
+  let fresh = try
+    @filter.Svf::new(cutoff=1000.0, sample_rate=48000, q=0.7071067811865476)
+  catch {
+    _ => fail("unexpected")
+  } noraise {
+    v => v
+  }
+  @debug.assert_eq(out, fresh.process(1.0))
+  try @filter.Svf::new(cutoff=1000.0, sample_rate=48000, q=0.0) catch {
+    @filter.FilterError::InvalidQ(_) => ()
+    _ => fail("wrong error")
+  } noraise {
+    _ => fail("expected InvalidQ")
+  }
+}
+
+///|
+test "one pole lowpass and dc blocker" {
+  let lp = try
+    @filter.OnePoleLowpass::new(cutoff=1000.0, sample_rate=48000)
+  catch {
+    _ => fail("unexpected")
+  } noraise {
+    v => v
+  }
+  let out = lp.process_block(Array::make(4000, 1.0))
+  assert_true(out[3999].is_close(1.0, absolute_tolerance=0.000001))
+  assert_true(lp.value() == out[3999])
+  // The step response is monotonic.
+  for i in 1..<4000 {
+    assert_true(out[i] >= out[i - 1])
+  }
+  lp.reset()
+  assert_true(lp.value() == 0.0)
+  assert_true(lp.process(0.0) == 0.0)
+  // A sine far above the cutoff is heavily attenuated.
+  let lp2 = try
+    @filter.OnePoleLowpass::new(cutoff=100.0, sample_rate=48000)
+  catch {
+    _ => fail("unexpected")
+  } noraise {
+    v => v
+  }
+  let mut amp = 0.0
+  for i in 0..<4800 {
+    let y = lp2.process(
+      @math.sin(2.0 * @math.PI * 10000.0 * i.to_double() / 48000.0),
+    )
+    if i >= 3600 && y.abs() > amp {
+      amp = y.abs()
+    }
+  }
+  assert_true(amp < 0.02)
+  // DC blocker: constant input decays to zero...
+  let dc = try @filter.DcBlocker::new(cutoff=100.0, sample_rate=48000) catch {
+    _ => fail("unexpected")
+  } noraise {
+    v => v
+  }
+  let blocked = dc.process_block(Array::make(8000, 1.0))
+  assert_true(blocked[7999].abs() < 0.0001)
+  // ...while a mid-frequency sine passes almost unchanged.
+  let dc2 = try @filter.DcBlocker::new(cutoff=20.0, sample_rate=48000) catch {
+    _ => fail("unexpected")
+  } noraise {
+    v => v
+  }
+  let mut amp2 = 0.0
+  for i in 0..<4800 {
+    let y = dc2.process(
+      @math.sin(2.0 * @math.PI * 1000.0 * i.to_double() / 48000.0),
+    )
+    if i >= 3600 && y.abs() > amp2 {
+      amp2 = y.abs()
+    }
+  }
+  assert_true(amp2.is_close(1.0, absolute_tolerance=0.01))
+  dc2.reset()
+  assert_true(dc2.process(0.0) == 0.0)
+  try @filter.OnePoleLowpass::new(cutoff=1000.0, sample_rate=-1) catch {
+    @filter.FilterError::InvalidSampleRate(_) => ()
+    _ => fail("wrong error")
+  } noraise {
+    _ => fail("expected InvalidSampleRate")
+  }
+  try @filter.DcBlocker::new(cutoff=0.0, sample_rate=48000) catch {
+    @filter.FilterError::InvalidFrequency(_) => ()
+    _ => fail("wrong error")
+  } noraise {
+    _ => fail("expected InvalidFrequency")
+  }
+}
