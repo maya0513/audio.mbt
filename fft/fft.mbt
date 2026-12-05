@@ -105,8 +105,8 @@ fn transform(res : Array[Double], ims : Array[Double], n : Int32) -> Unit {
   let tw_im : Array[Double] = Array::make(half_n, 0.0)
   for k in 0..<half_n {
     let angle = -2.0 * @math.PI * k.to_double() / n.to_double()
-    tw_re[k] = @math.cos(angle)
-    tw_im[k] = @math.sin(angle)
+    tw_re.unsafe_set(k, @math.cos(angle))
+    tw_im.unsafe_set(k, @math.sin(angle))
   }
   let mut size = 2
   while size <= n {
@@ -117,18 +117,18 @@ fn transform(res : Array[Double], ims : Array[Double], n : Int32) -> Unit {
       for k in 0..<half {
         let e = start + k
         let o = e + half
-        let wr = tw_re[k * stride]
-        let wi = tw_im[k * stride]
-        let or_ = res[o]
-        let oi = ims[o]
+        let wr = tw_re.unsafe_get(k * stride)
+        let wi = tw_im.unsafe_get(k * stride)
+        let or_ = res.unsafe_get(o)
+        let oi = ims.unsafe_get(o)
         let tr = or_ * wr - oi * wi
         let ti = or_ * wi + oi * wr
-        let er = res[e]
-        let ei = ims[e]
-        res[e] = er + tr
-        ims[e] = ei + ti
-        res[o] = er - tr
-        ims[o] = ei - ti
+        let er = res.unsafe_get(e)
+        let ei = ims.unsafe_get(e)
+        res.unsafe_set(e, er + tr)
+        ims.unsafe_set(e, ei + ti)
+        res.unsafe_set(o, er - tr)
+        ims.unsafe_set(o, ei - ti)
       }
       start = start + size
     }
@@ -154,13 +154,13 @@ pub fn fft(input : Array[Complex]) -> Array[Complex] raise FftError {
   let ims : Array[Double] = Array::make(n, 0.0)
   for i in 0..<n {
     let j = bit_reverse(i, bits)
-    res[j] = input[i].re
-    ims[j] = input[i].im
+    res.unsafe_set(j, input[i].re)
+    ims.unsafe_set(j, input[i].im)
   }
   transform(res, ims, n)
   let out : Array[Complex] = Array::make(n, Complex::zero())
   for i in 0..<n {
-    out[i] = { re: res[i], im: ims[i], }
+    out[i] = { re: res.unsafe_get(i), im: ims.unsafe_get(i), }
   }
   out
 }
@@ -182,14 +182,14 @@ pub fn ifft(input : Array[Complex]) -> Array[Complex] raise FftError {
   let ims : Array[Double] = Array::make(n, 0.0)
   for i in 0..<n {
     let j = bit_reverse(i, bits)
-    res[j] = input[i].re
-    ims[j] = -input[i].im
+    res.unsafe_set(j, input[i].re)
+    ims.unsafe_set(j, -input[i].im)
   }
   transform(res, ims, n)
   let nd = n.to_double()
   let out : Array[Complex] = Array::make(n, Complex::zero())
   for i in 0..<n {
-    out[i] = { re: res[i] / nd, im: -ims[i] / nd, }
+    out[i] = { re: res.unsafe_get(i) / nd, im: -ims.unsafe_get(i) / nd, }
   }
   out
 }
@@ -210,13 +210,13 @@ pub fn magnitude_spectrum(
   let res : Array[Double] = Array::make(n, 0.0)
   let ims : Array[Double] = Array::make(n, 0.0)
   for i in 0..<n {
-    res[bit_reverse(i, bits)] = samples[i]
+    res.unsafe_set(bit_reverse(i, bits), samples[i])
   }
   transform(res, ims, n)
   let out : Array[Double] = Array::make(n / 2 + 1, 0.0)
   for k in 0..<=(n / 2) {
-    let re = res[k]
-    let im = ims[k]
+    let re = res.unsafe_get(k)
+    let im = ims.unsafe_get(k)
     out[k] = (re * re + im * im).sqrt()
   }
   out
