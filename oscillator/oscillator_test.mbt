@@ -333,3 +333,88 @@ test "polyblep corrects before the wrap too" {
   // blep = u^2 + 2u + 1 = 0.16; corrected = 0.875 - 0.16.
   assert_true(out[9].is_close(0.715, absolute_tolerance=1.0e-9))
 }
+
+///|
+/// Total DFT power of `samples` in bins `lo..<hi`, computed
+/// directly (Goertzel-style recurrence per bin).
+fn band_energy(samples : Array[Double], lo : Int32, hi : Int32) -> Double {
+  let n = samples.length()
+  let mut total = 0.0
+  for k in lo..<hi {
+    let step = 2.0 * @math.PI * k.to_double() / n.to_double()
+    let sr_step = @math.cos(step)
+    let si_step = -@math.sin(step)
+    let mut wr = 1.0
+    let mut wi = 0.0
+    let mut sr = 0.0
+    let mut si = 0.0
+    for x in samples {
+      sr = sr + x * wr
+      si = si + x * wi
+      let nwr = wr * sr_step - wi * si_step
+      wi = wr * si_step + wi * sr_step
+      wr = nwr
+    }
+    total = total + sr * sr + si * si
+  }
+  total
+}
+
+///|
+test "pink and brown noise spectral shape" {
+  // Octave-band energies of seed-fixed sequences (16384
+  // samples after a 4096-sample warm-up, bands in DFT bins of
+  // the 16384-point analysis). Pink noise has (by definition)
+  // roughly equal energy in every octave; brown noise is
+  // dominated by low frequencies (above the leaky
+  // integrator's corner, each higher octave holds roughly
+  // half the energy of the previous one); white noise energy
+  // per octave grows with the bandwidth. A coefficient error
+  // that coloured the pink filter toward white, or flattened
+  // the brown integrator, would break these relations.
+  // Measured with seed 123: pink bands within a factor 1.2,
+  // brown strictly decreasing with a 5.6x first-to-last
+  // ratio, white increasing about 9x first-to-last.
+  let n = 16384
+  let skip = 4096
+  let collect = fn(
+    next : (@oscillator.NoiseGenerator) -> Double,
+  ) -> Array[Double] raise {
+    let g = @oscillator.NoiseGenerator::new(123U)
+    for _ in 0..<skip {
+      ignore(next(g))
+    }
+    let out : Array[Double] = Array::make(n, 0.0)
+    for i in 0..<n {
+      out[i] = next(g)
+    }
+    out
+  }
+  let pink = collect(fn(g) { g.next_pink_sample() })
+  let brown = collect(fn(g) { g.next_brown_sample() })
+  let white = collect(fn(g) { g.next_sample() })
+  let bands : Array[(Int32, Int32)] = [
+    (64, 128),
+    (128, 256),
+    (256, 512),
+    (512, 1024),
+  ]
+  let pink_e = bands.map(fn(band) { band_energy(pink, band.0, band.1) })
+  let brown_e = bands.map(fn(band) { band_energy(brown, band.0, band.1) })
+  let white_e = bands.map(fn(band) { band_energy(white, band.0, band.1) })
+  // Pink: all octave bands within a factor of two.
+  for e in pink_e {
+    assert_true(e > pink_e[0] / 2.0 && e < pink_e[0] * 2.0)
+  }
+  // Brown: strictly decreasing, first band over 3x the last.
+  for i in 1..<4 {
+    assert_true(brown_e[i] < brown_e[i - 1])
+  }
+  assert_true(brown_e[0] > brown_e[3] * 3.0)
+  // White (the measurement's control): increasing, last band
+  // over 3x the first.
+  for i in 1..<4 {
+    assert_true(white_e[i] > white_e[i - 1])
+  }
+  assert_true(white_e[3] > white_e[0] * 3.0)
+}
