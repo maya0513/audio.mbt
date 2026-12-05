@@ -384,15 +384,31 @@ pub fn Svf::process_block(
   self : Svf,
   input : Array[Double],
 ) -> (Array[Double], Array[Double], Array[Double]) {
+  // Specialized loop (same arithmetic in the same order as
+  // repeated `process`): coefficients and state are held in
+  // locals and no per-sample `SvfOutput` is constructed.
+  let a1 = self.a1
+  let a2 = self.a2
+  let a3 = self.a3
+  let k = self.k
+  let mut ic1 = self.ic1
+  let mut ic2 = self.ic2
   let low : Array[Double] = Array::make(input.length(), 0.0)
   let band : Array[Double] = Array::make(input.length(), 0.0)
   let high : Array[Double] = Array::make(input.length(), 0.0)
   for i in 0..<input.length() {
-    let out = self.process(input[i])
-    low[i] = out.low
-    band[i] = out.band
-    high[i] = out.high
+    let x = input[i]
+    let v3 = x - ic2
+    let v1 = a1 * ic1 + a2 * v3
+    let v2 = ic2 + a2 * ic1 + a3 * v3
+    ic1 = 2.0 * v1 - ic1
+    ic2 = 2.0 * v2 - ic2
+    low[i] = v2
+    band[i] = v1
+    high[i] = x - k * v1 - v2
   }
+  self.ic1 = ic1
+  self.ic2 = ic2
   (low, band, high)
 }
 
@@ -441,10 +457,16 @@ pub fn OnePoleLowpass::process_block(
   self : OnePoleLowpass,
   input : Array[Double],
 ) -> Array[Double] {
+  // Specialized loop (same arithmetic in the same order as
+  // repeated `process`): coefficient and state are locals.
+  let a = self.a
+  let mut y = self.y
   let out : Array[Double] = Array::make(input.length(), 0.0)
   for i in 0..<input.length() {
-    out[i] = self.process(input[i])
+    y = y + a * (input[i] - y)
+    out[i] = y
   }
+  self.y = y
   out
 }
 
@@ -491,9 +513,20 @@ pub fn DcBlocker::process_block(
   self : DcBlocker,
   input : Array[Double],
 ) -> Array[Double] {
+  // Specialized loop (same arithmetic in the same order as
+  // repeated `process`): coefficient and state are locals.
+  let r = self.r
+  let mut x1 = self.x1
+  let mut y1 = self.y1
   let out : Array[Double] = Array::make(input.length(), 0.0)
   for i in 0..<input.length() {
-    out[i] = self.process(input[i])
+    let x = input[i]
+    let y = x - x1 + r * y1
+    x1 = x
+    y1 = y
+    out[i] = y
   }
+  self.x1 = x1
+  self.y1 = y1
   out
 }
