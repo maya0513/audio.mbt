@@ -19,10 +19,14 @@ test "clamp_int16" {
 
 ///|
 test "clamp_int16 range property" {
-  @quickcheck.check(fn(v : Int32) {
-    let r = @sample.clamp_int16(v)
-    r >= -32768 && r <= 32767
-  })
+  @quickcheck.check(
+    fn(v : Int32) {
+      let r = @sample.clamp_int16(v)
+      r >= -32768 && r <= 32767
+    },
+    count=100,
+    seed=37,
+  )
 }
 
 ///|
