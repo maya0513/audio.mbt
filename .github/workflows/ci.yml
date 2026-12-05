@@ -8,9 +8,14 @@ on:
 permissions:
   contents: read
 
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
 jobs:
   ci:
     runs-on: ubuntu-latest
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
 
@@ -47,3 +52,60 @@ jobs:
         run: |
           moon info
           git diff --exit-code -- ':(glob)**/pkg.generated.mbti'
+
+  platform:
+    name: Platform (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-latest, windows-latest]
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install pinned tools with mise
+        uses: jdx/mise-action@v2
+
+      - name: Check all targets
+        run: moon check --deny-warn --target all
+
+      - name: Test native
+        run: moon test --target native
+
+  publish-dry-run:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install pinned tools with mise
+        uses: jdx/mise-action@v2
+
+      - name: Check for Mooncakes credentials
+        id: creds
+        env:
+          MOONCAKES_CREDENTIALS_JSON: ${{ secrets.MOONCAKES_CREDENTIALS_JSON }}
+        run: |
+          if [ -n "$MOONCAKES_CREDENTIALS_JSON" ]; then
+            echo "available=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "available=false" >> "$GITHUB_OUTPUT"
+            echo "MOONCAKES_CREDENTIALS_JSON is not set; skipping publish dry-run."
+          fi
+
+      - name: Write Mooncakes credentials
+        if: steps.creds.outputs.available == 'true'
+        env:
+          MOONCAKES_CREDENTIALS_JSON: ${{ secrets.MOONCAKES_CREDENTIALS_JSON }}
+        run: |
+          mkdir -p ~/.moon
+          printf '%s' "$MOONCAKES_CREDENTIALS_JSON" > ~/.moon/credentials.json
+
+      - name: Publish dry-run (packages and validates, publishes nothing)
+        if: steps.creds.outputs.available == 'true'
+        run: moon publish --dry-run
+
+      - name: Remove Mooncakes credentials
+        if: always() && steps.creds.outputs.available == 'true'
+        run: rm -f ~/.moon/credentials.json
