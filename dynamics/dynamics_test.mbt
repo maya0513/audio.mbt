@@ -150,9 +150,16 @@ test "gain reduction curve" {
   // Soft knee agrees with the hard branches at its edges.
   assert_true(gr(-23.0, 6.0).is_close(0.0, absolute_tolerance=0.000000001))
   assert_true(gr(-17.0, 6.0).is_close(-1.5, absolute_tolerance=0.000000001))
-  // Inside the knee the reduction is partial and monotone.
-  let mid = gr(-20.0, 6.0)
-  assert_true(mid < 0.0 && mid > -1.5)
+  // Inside the knee the curve is the quadratic
+  // (1/ratio - 1) * (over + knee/2)^2 / (2 * knee). With
+  // threshold -20, ratio 2 and knee 6: at the threshold
+  // (over = 0) that is -0.5 * 9 / 12 = -0.375 exactly, and
+  // at over = -1.5 / +1.5 it is -0.09375 / -0.84375. A
+  // linear interpolation would give different values, so
+  // these pin the curvature, not just the range.
+  assert_true(gr(-20.0, 6.0).is_close(-0.375, absolute_tolerance=0.000000001))
+  assert_true(gr(-21.5, 6.0).is_close(-0.09375, absolute_tolerance=0.000000001))
+  assert_true(gr(-18.5, 6.0).is_close(-0.84375, absolute_tolerance=0.000000001))
   // Ratio 1 never reduces.
   let unity = try
     @dynamics.gain_reduction_db(
