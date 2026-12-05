@@ -131,3 +131,22 @@ test "bench resample 4096 from 44100 to 48000" (b : @bench.T) {
     b.keep(out)
   })
 }
+
+///|
+test "resample many-phase rate pair uses the direct loop" {
+  // gcd(44100, 47999) = 1, so the phase count exceeds the
+  // table limit and the direct per-tap loop runs. A constant
+  // signal still comes out constant (weight normalisation).
+  let samples : Array[Double] = Array::make(300, 0.7)
+  let out = try
+    @resample.resample(samples, from_rate=44100, to_rate=47999)
+  catch {
+    _ => fail("unexpected")
+  } noraise {
+    v => v
+  }
+  @debug.assert_eq(out.length(), 327)
+  for v in out {
+    assert_true(v.is_close(0.7, absolute_tolerance=0.000000001))
+  }
+}

@@ -155,7 +155,7 @@ test "extended window reference values" {
   // at length 101, index 0 is the edge (phase 0, t = -1) and
   // index 25 is the quarter point (phase pi/2, t = -0.5, where
   // cos(phase) = 0, cos(2*phase) = -1, cos(4*phase) = 1).
-  let value = fn(kind : @window.WindowKind, index : Int32) -> Double {
+  let value = fn(kind : @window.WindowKind, index : Int32) -> Double raise {
     try @window.window_value(kind, length=101, index~) catch {
       _ => fail("unexpected")
     } noraise {
